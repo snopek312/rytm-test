@@ -1,6 +1,6 @@
 // Rytm: the English words for i18n.js (23.10.2026). Keys: the Polish text exactly as on the screen, or a template where "{}" stands
 // for the user's own names, dates and numbers (in the order they come; "{0}", "{1}"… put them in another order).
-// Made from the texts the tests show on the screen; i18n.js leaves a text it does not know as it is. Yard versions added on 25.10.2026.
+// Made from the texts the tests show on the screen; i18n.js leaves a text it does not know as it is. Yard versions added on 25.10.2026; event end and place added on 4.12.2026.
 window.RytmI18nEN = {
 "Wczytuję dane…": "Loading data…",
 "Dziś": "Today",
@@ -2697,5 +2697,17 @@ window.RytmI18nEN = {
 "Brak rekordów w basenie {} yd lub {} yd, za które liczy się punkty.": "No records in a {} yd or {} yd pool that score points.",
 "World Aquatics, mężczyźni: basen {} yd — czasy bazowe ważne {}, basen {} yd — ważne {}. Punkty = {} × (czas bazowy ÷ twój czas)³.": "World Aquatics, men: {} yd pool — base times valid {}, {} yd pool — valid {}. Points = {} × (base time ÷ your time)³.",
 "/{} yd": "/{} yd",
-"Nie masz jeszcze wyników w basenie {} yd w konkurencjach, dla których mam dane.": "No results in a {} yd pool yet in the events I have data for."
+"Nie masz jeszcze wyników w basenie {} yd w konkurencjach, dla których mam dane.": "No results in a {} yd pool yet in the events I have data for.",
+"Od godziny (opcjonalnie)": "From (optional)",
+"Do godziny (opcjonalnie)": "Until (optional)",
+"📍 Miejsce (opcjonalnie)": "📍 Place (optional)",
+"np. basen, sala {}, ratusz, adres": "e.g. pool, room {}, town hall, address",
+"Pokaż na mapie ↗": "Show on the map ↗",
+"— otwiera Mapy dopiero po stuknięciu": "— opens Maps only when you tap it",
+"Pokaż na mapie: {}": "Show on the map: {}",
+"Pokaż na mapie:": "Show on the map:",
+"📍 {}": "📍 {}",
+"Mapa ↗": "Map ↗",
+"Wpisz też, od której godziny.": "Enter the start time too.",
+"Koniec musi być później niż początek (tego samego dnia).": "The end must be later than the start (on the same day)."
 };

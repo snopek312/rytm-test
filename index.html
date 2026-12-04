@@ -1117,6 +1117,13 @@ button.pl-item{cursor:pointer}
 .pl-items li:last-child .pl-item{border-bottom:0}
 .pl-k{font-size:.66rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .pl-time{font-family:var(--f-mono);font-weight:600}
+/* an event with a place (4.12.2026): the map link beside it */
+.pl-items li.pl-evm{display:flex;align-items:stretch}
+.pl-items li.pl-evm .pl-item{flex:1;min-width:0}
+.pl-map{display:flex;align-items:center;padding:0 4px 0 8px;border-bottom:1px solid var(--line);font-size:.78rem;font-weight:600;color:var(--accent);text-decoration:none;white-space:nowrap}
+.pl-items li:last-child .pl-map{border-bottom:0}
+.pl-item small.pl-place{color:var(--fg);opacity:.8}
+.pl-maprow{margin:-4px 0 6px;font-size:.85rem}
 .pl-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c,var(--accent));flex:none}
 .pl-dot.late{background:var(--bad)}
 .pl-day{display:flex;flex-direction:column;gap:2px}
@@ -2225,7 +2232,7 @@ function applyLang(lang){
   redrawView();
 }
 // the user's own names and texts (they stay as typed in English): subjects, habits, notes, goals, events, people, homework…
-const USER_FIELDS = new Set(["name","title","text","note","notes","desc","topic","org","role","room","subject","skips"]);
+const USER_FIELDS = new Set(["name","title","text","note","notes","desc","topic","org","role","room","subject","skips","place"]);
 function userStrings(){
   const out = [];
   const walk = (v, deep) => {

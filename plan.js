@@ -4,8 +4,10 @@
 // timetable editor with the bell times, and a timetable code that can be pasted in (and copied out).
 // Trainings are not shown here on purpose: they have their own place (Pływanie).
 // Saved state (one record in meta "plan"):
-//   {v:1, bells:[{n, from, to}], lessons:{"1":[{n, subject, room}], ..., "5":[...]}, events:[{id, title, date, time, cat, note}],
+//   {v:1, bells:[{n, from, to}], lessons:{"1":[{n, subject, room}], ..., "5":[...]}, events:[{id, title, date, time, end, place, cat, note}],
 //    cats:[{id, name, color, legend, builtin}]}
+// An event's time is optional; "end" (4.12.2026) is the hour it ends — only with a start, later than it, the same day; "place"
+// (4.12.2026) is where (free text). A place gets a link that opens the Maps app — only when tapped: nothing is sent by itself.
 (function (g) {
   "use strict";
 
@@ -68,11 +70,17 @@
     const ids = new Set();
     // an event keeps its category id even when that category was deleted (then it shows as "bez kategorii"; undo brings it back)
     const events = (Array.isArray(o.events) ? o.events : []).filter(e => e && typeof e.id === "string" && e.id && !ids.has(e.id) && str(e.title, 80) && DAY.test(e.date || "") && ids.add(e.id))
-      .map(e => ({ id: e.id, title: str(e.title, 80), date: e.date, time: HM.test(e.time || "") ? e.time : null, cat: typeof e.cat === "string" && CAT_ID.test(e.cat) ? e.cat : "inne", note: str(e.note, 200) }));
+      .map(e => { const time = HM.test(e.time || "") ? e.time : null;
+        return { id: e.id, title: str(e.title, 80), date: e.date, time, end: time && HM.test(e.end || "") && e.end > time ? e.end : null, place: str(e.place, 120),
+          cat: typeof e.cat === "string" && CAT_ID.test(e.cat) ? e.cat : "inne", note: str(e.note, 200) }; });
     return { v: 1, bells, lessons, events, cats: normCats(o.cats) };
   }
   const NO_CAT = { id: "", name: "Bez kategorii", color: "muted", legend: false, builtin: false, missing: true };
   const catOf = (state, id) => state.cats.find(c => c.id === id) || NO_CAT;
+  // "14:15–18:00", "14:15" or ""
+  const timeText = e => (e.time ? e.time + (e.end ? "–" + e.end : "") : "");
+  // the link that opens the place in the Maps app (on the iPhone: Apple Maps); used only when the user taps it
+  const mapUrl = place => "https://maps.apple.com/?q=" + encodeURIComponent(String(place || "").trim());
   // today's lessons with their bell times
   function lessonsOn(state, k) {
     return (state.lessons[isoDow(k)] || []).map(l => { const b = state.bells.find(x => x.n === l.n); return { n: l.n, subject: l.subject, room: l.room, from: b.from, to: b.to }; });
@@ -90,7 +98,7 @@
     for (const t of (sc && sc.tests) || []) if (t.date === k)
       out.push({ kind: "test", title: `${subj(t.sid) ? subj(t.sid).name : "?"}${t.retake ? " (poprawa)" : ""}`, sub: t.topic || "", tag: kindName(t.cat).toLowerCase(), cat: "test", tid: t.id, done: !!t.gid });
     for (const x of (s.goalsDue ? s.goalsDue(k, k) : [])) out.push({ kind: "cel", title: x.step.title, sub: x.goal.title, cat: "cel", gid: x.goal.id });
-    for (const e of state.events) if (e.date === k) out.push({ kind: "wydarzenie", title: e.title, sub: e.note, time: e.time, cat: e.cat, id: e.id });
+    for (const e of state.events) if (e.date === k) out.push({ kind: "wydarzenie", title: e.title, sub: e.note, time: e.time, end: e.end, place: e.place, cat: e.cat, id: e.id });
     return out.sort((a, b) => (a.time && b.time ? (a.time < b.time ? -1 : a.time > b.time ? 1 : 0) : a.time ? -1 : b.time ? 1 : KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)));
   }
   // the days of a month view: whole weeks from Monday; each with the categories on it (for the dots)
@@ -150,7 +158,7 @@
     return normalize(next);
   }
 
-  const core = { COLORS, BUILTIN, DEFAULT_CATS, TEST_KINDS, BELLS, EXTRA_SUBJECTS, defaults, normalize, catOf, lessonsOn, nowLesson, agenda, monthGrid, codeOf, parseCode, applyCode, isoDow, dayKey, parseDay, addDays, daysBetween };
+  const core = { COLORS, BUILTIN, DEFAULT_CATS, TEST_KINDS, BELLS, EXTRA_SUBJECTS, defaults, normalize, catOf, timeText, mapUrl, lessonsOn, nowLesson, agenda, monthGrid, codeOf, parseCode, applyCode, isoDow, dayKey, parseDay, addDays, daysBetween };
 
   /* ================= view ================= */
   const doc = g.document;
@@ -194,15 +202,17 @@
   const item = i => {
     const c = catOf(S, i.cat);
     const tag = i.kind === "test" ? i.tag : i.kind === "zawody" ? "zawody" : i.kind === "urodziny" ? "urodziny" : i.kind === "cel" ? "krok celu" : c.name.toLowerCase();
-    const inner = `${dot(c.color, i.late ? "late" : "")}<span class="pl-it">${i.time ? `<b class="pl-time">${esc(i.time)}</b> ` : ""}${esc(i.title)}${i.done ? " ✓" : ""}${i.sub ? `<small>${esc(i.sub)}</small>` : ""}</span><span class="pl-k">${esc(tag)}</span>`;
+    const inner = `${dot(c.color, i.late ? "late" : "")}<span class="pl-it">${i.time ? `<b class="pl-time">${esc(timeText(i))}</b> ` : ""}${esc(i.title)}${i.done ? " ✓" : ""}${i.place ? `<small class="pl-place">📍 ${esc(i.place)}</small>` : ""}${i.sub ? `<small>${esc(i.sub)}</small>` : ""}</span><span class="pl-k">${esc(tag)}</span>`;
     const dis = canWrite() ? "" : "disabled";
-    if (i.kind === "wydarzenie") return `<li><button type="button" class="pl-item" data-plact="editEv" data-id="${esc(i.id)}" ${dis}>${inner}</button></li>`;
+    if (i.kind === "wydarzenie") return `<li${i.place ? ` class="pl-evm"` : ""}><button type="button" class="pl-item" data-plact="editEv" data-id="${esc(i.id)}" ${dis}>${inner}</button>${i.place ? mapLink(i.place, "pl-map", "Mapa ↗") : ""}</li>`;
     if (i.kind === "test") return `<li><button type="button" class="pl-item" data-plact="editTest" data-id="${esc(i.tid)}" ${dis}>${inner}</button></li>`;
     if (i.kind === "cel") return `<li><button type="button" class="pl-item" data-plact="go" data-v="goals" data-arg="${esc(i.gid)}">${inner}</button></li>`;
     if (i.kind === "zawody") return `<li><button type="button" class="pl-item" data-plact="go" data-v="swim">${inner}</button></li>`;
     if (i.kind === "urodziny") return `<li><button type="button" class="pl-item" data-plact="go" data-v="birthdays" data-arg="${esc(i.bid)}">${inner}</button></li>`;
     return `<li><div class="pl-item">${inner}</div></li>`;
   };
+  // a plain link: the Maps app opens only after a tap (target _blank: the app stays where it was)
+  const mapLink = (place, cls, label) => `<a class="${cls}" href="${esc(mapUrl(place))}" target="_blank" rel="noopener noreferrer" aria-label="${esc("Pokaż na mapie: " + place)}">${label}</a>`;
   const addButtons = (k, s, label) => `<div class="actions"><button type="button" class="btn primary" data-plact="addEv" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ ${label}</button>${testsOk(s) ? `<button type="button" class="btn" data-plact="addTest" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ Test</button>` : ""}</div>`;
   function lessonsBlock(k, isToday) {
     const list = lessonsOn(S, k);
@@ -312,8 +322,11 @@
   function evForm(d) {
     const cats = userCats();
     return `<label class="sc-field"><span class="k">Co</span><input name="title" type="text" maxlength="80" placeholder="np. Urodziny, dentysta, termin zgłoszenia" value="${esc(d.title)}"></label>
-      <div class="lf-2col"><label class="sc-field"><span class="k">Dzień</span><input name="date" type="date" value="${esc(d.date)}"></label>
-        <label class="sc-field"><span class="k">Godzina (opcjonalnie)</span><input name="time" type="time" value="${esc(d.time || "")}"></label></div>
+      <label class="sc-field"><span class="k">Dzień</span><input name="date" type="date" value="${esc(d.date)}"></label>
+      <div class="lf-2col"><label class="sc-field"><span class="k">Od godziny (opcjonalnie)</span><input name="time" type="time" value="${esc(d.time || "")}"></label>
+        <label class="sc-field"><span class="k">Do godziny (opcjonalnie)</span><input name="end" type="time" value="${esc(d.end || "")}"></label></div>
+      <label class="sc-field"><span class="k">📍 Miejsce (opcjonalnie)</span><input name="place" type="text" maxlength="120" autocomplete="off" placeholder="np. basen, sala 12, ratusz, adres" value="${esc(d.place || "")}"></label>
+      <p class="pl-maprow"${(d.place || "").trim() ? "" : " hidden"}>${mapLink(d.place || "", "btn link pl-maplink", "Pokaż na mapie ↗")} <span class="meta">— otwiera Mapy dopiero po stuknięciu</span></p>
       <div class="sc-field"><span class="k">Kategoria</span><div class="sc-cats">${cats.map(c => `<button type="button" class="chip pl-catchip" data-plform="cat" data-v="${esc(c.id)}" aria-pressed="${d.cat === c.id}">${dot(c.color)}${esc(c.name)}</button>`).join("")}
         <button type="button" class="chip" data-plform="cats">✎ Kategorie</button></div></div>
       <label class="sc-field"><span class="k">Notatka</span><input name="note" type="text" maxlength="200" value="${esc(d.note)}"></label>`;
@@ -368,7 +381,7 @@
     const date = k || today(), first = userCats().find(c => c.id === "inne") || userCats()[0];
     const s = src(), subs = (s.school && s.school.subjects) || [];
     ui.sheet = Object.assign({ mode, back: null,
-      ev: { id: null, title: "", date, time: "", cat: first ? first.id : "inne", note: "" },
+      ev: { id: null, title: "", date, time: "", end: "", place: "", cat: first ? first.id : "inne", note: "" },
       test: { tid: null, sid: subs[0] ? subs[0].id : "", date, kind: "kart", topic: "", retake: false },
       cat: null }, extra || {});
     renderSheet();
@@ -378,7 +391,7 @@
   function readForm() {
     const f = $("plForm"), sh = ui.sheet; if (!f || !sh) return sh;
     const d = sh.mode === "ev" ? sh.ev : sh.mode === "test" ? sh.test : sh.mode === "cat" ? sh.cat : null;
-    if (d) for (const n of ["title", "date", "time", "note", "sid", "topic", "name"]) { const el = f.querySelector(`[name="${n}"]`); if (el) d[n] = el.value; }
+    if (d) for (const n of ["title", "date", "time", "end", "place", "note", "sid", "topic", "name"]) { const el = f.querySelector(`[name="${n}"]`); if (el) d[n] = el.value; }
     return sh;
   }
   const err = m => { const e = $("plErr"); if (e) e.textContent = m; return false; };
@@ -388,13 +401,15 @@
       const d = sh.ev, title = (d.title || "").trim();
       if (!title) return err("Wpisz, co to za wydarzenie.");
       if (!DAY.test(d.date || "")) return err("Wybierz dzień.");
-      if (d.time && !HM.test(d.time)) return err("Godzina w formacie gg:mm.");
+      if ((d.time && !HM.test(d.time)) || (d.end && !HM.test(d.end))) return err("Godzina w formacie gg:mm.");
+      if (d.end && !d.time) return err("Wpisz też, od której godziny.");
+      if (d.end && d.end <= d.time) return err("Koniec musi być później niż początek (tego samego dnia).");
       const prev = exportState(), next = exportState();
-      const rec = { id: d.id || newId("e"), title, date: d.date, time: d.time || null, cat: d.cat || "inne", note: (d.note || "").trim() };
+      const rec = { id: d.id || newId("e"), title, date: d.date, time: d.time || null, end: d.end || null, place: (d.place || "").trim().slice(0, 120), cat: d.cat || "inne", note: (d.note || "").trim() };
       const old = d.id && next.events.find(x => x.id === d.id);
       if (old) Object.assign(old, rec); else next.events.push(rec);
       closeSheet();
-      return save(next, `${old ? "Zapisano" : "Dodano"}: ${title}, ${fmtShortDay.format(parseDay(rec.date))}${rec.time ? " " + rec.time : ""}.`, prev);
+      return save(next, `${old ? "Zapisano" : "Dodano"}: ${title}, ${fmtShortDay.format(parseDay(rec.date))}${rec.time ? " " + timeText(rec) : ""}.`, prev);
     }
     if (sh.mode === "test") {
       const d = sh.test;
@@ -451,6 +466,14 @@
     }
   }
 
+  // the map link under the place follows what is typed (hidden while the field is empty)
+  function onSheetInput(e) {
+    if (!e.target || e.target.name !== "place") return;
+    const row = doc.querySelector("#plForm .pl-maprow"), a = row && row.querySelector("a"), v = e.target.value.trim();
+    if (!row || !a) return;
+    row.hidden = !v; a.setAttribute("href", mapUrl(v)); a.setAttribute("aria-label", "Pokaż na mapie: " + v);
+  }
+
   /* ---------- events on the screen ---------- */
   function onClick(e) {
     const b = e.target.closest("[data-plact]"); if (!b || b.disabled) return;
@@ -471,7 +494,7 @@
     else if (a === "addEv") { if (canWrite()) openSheet("ev", b.dataset.v); }
     else if (a === "addTest") { if (canWrite()) openSheet("test", b.dataset.v); }
     else if (a === "cats") { if (canWrite()) openSheet("cats", today()); }
-    else if (a === "editEv") { const x = S.events.find(y => y.id === b.dataset.id); if (x && canWrite()) { openSheet("ev", x.date); ui.sheet.ev = Object.assign({}, x, { time: x.time || "" }); renderSheet(); } }
+    else if (a === "editEv") { const x = S.events.find(y => y.id === b.dataset.id); if (x && canWrite()) { openSheet("ev", x.date); ui.sheet.ev = Object.assign({}, x, { time: x.time || "", end: x.end || "", place: x.place || "" }); renderSheet(); } }
     else if (a === "editTest") {
       const s = src(), t = ((s.school && s.school.tests) || []).find(y => y.id === b.dataset.id);
       if (t && canWrite()) { openSheet("test", t.date); ui.sheet.test = { tid: t.id, sid: t.sid, date: t.date, kind: t.cat, topic: t.topic || "", retake: !!t.retake }; renderSheet(); }
@@ -510,7 +533,7 @@
   function mount() {
     const root = $("plRoot"); if (root) { root.addEventListener("click", onClick); root.addEventListener("change", onChange); }
     for (const t of ["dzis", "kalendarz", "lekcje"]) { const b = $("plt-" + t); if (b) b.addEventListener("click", () => showTab(t)); }
-    const sh = $("plSheet"); if (sh) { sh.addEventListener("click", onSheetClick); sh.addEventListener("submit", e => { e.preventDefault(); submitSheet(); }); }
+    const sh = $("plSheet"); if (sh) { sh.addEventListener("click", onSheetClick); sh.addEventListener("submit", e => { e.preventDefault(); submitSheet(); }); sh.addEventListener("input", onSheetInput); }
     doc.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) closeSheet(); });
   }
   function setClock(fn) { now = fn || (() => new Date()); ui.y = null; ui.sel = null; }
