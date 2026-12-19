@@ -470,6 +470,12 @@ i.off{background:transparent!important;box-shadow:none}
 .sc-when small{font-size:.7rem;color:var(--muted)}
 .sc-tinfo{font-size:.9rem;min-width:0;overflow-wrap:anywhere}
 .sc-tbtns{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.sc-tgroup{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.sc-tgroup:first-of-type{margin-top:2px}
+.sc-tgh{margin:0;font-family:var(--f-display);font-size:1.05rem;font-weight:600;letter-spacing:.01em}
+.sc-tgroup.late .sc-tgh{color:var(--accent)}
+.sc-test.nodate{grid-template-columns:1fr}
+.sc-test.nodate .sc-when{display:none}
 .sc-done li{font-size:.88rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .sc-set summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}
 .sc-set summary::-webkit-details-marker{display:none}
@@ -876,6 +882,122 @@ body.is-test #notices{padding-top:calc(40px + env(safe-area-inset-top,0px))}
 .more-tile b{display:block;font-family:var(--f-display);font-size:1.25rem;font-weight:600}
 .more-tile small{color:var(--muted);font-size:.8rem}
 .more-go{color:var(--muted);font-size:1.4rem}
+/* ---------- Rytm Wrapped (19.12.2026): always dark, cards swiped or tapped through ---------- */
+body.wr-open{overflow:hidden}
+#wrapped{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#040e14;color:#eaf6f8;font-family:var(--f-body);
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);touch-action:pan-y;-webkit-user-select:none;user-select:none;color-scheme:dark}
+#wrapped[hidden]{display:none!important}
+.wr-top{display:flex;align-items:center;gap:10px;padding:12px 14px 4px;position:relative;z-index:3}
+.wr-prog{flex:1;display:flex;gap:4px}
+.wr-prog span{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
+.wr-prog span i{display:block;height:100%;width:0;background:#fff;border-radius:2px;transition:width .45s ease}
+.wr-prog span.done i,.wr-prog span.cur i{width:100%}
+.wr-x{background:rgba(255,255,255,.1);border:0;color:#fff;width:34px;height:34px;border-radius:50%;font-size:1.4rem;line-height:1;cursor:pointer}
+.wr-stage{flex:1;position:relative;overflow:hidden}
+.wr-card{position:absolute;inset:0;display:flex;opacity:0;visibility:hidden;transform:translateX(42px) scale(.97);transition:opacity .45s ease,transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s .55s}
+.wr-card.left{transform:translateX(-42px) scale(.97)}
+.wr-card.on{opacity:1;visibility:visible;transform:none;transition:opacity .45s ease,transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.wr-c{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:18px 24px 24px;overflow:hidden;
+  --g1:rgba(60,195,217,.55);--g2:rgba(144,133,233,.35)}
+.wr-c::before{content:"";position:absolute;inset:-30%;z-index:-1;background:radial-gradient(40% 35% at 25% 25%,var(--g1),transparent 70%),radial-gradient(45% 40% at 80% 75%,var(--g2),transparent 70%);
+  filter:blur(8px);opacity:.9}
+.wr-card.on .wr-c::before{animation:wr-drift 16s ease-in-out infinite alternate}
+@keyframes wr-drift{from{transform:rotate(0) scale(1)}to{transform:rotate(25deg) scale(1.12)}}
+.wr-c[data-tone="b"]{--g1:rgba(42,120,214,.6);--g2:rgba(60,195,217,.4)}
+.wr-c[data-tone="c"]{--g1:rgba(233,176,59,.55);--g2:rgba(239,138,118,.35)}
+.wr-c[data-tone="d"]{--g1:rgba(144,133,233,.6);--g2:rgba(232,123,164,.35)}
+.wr-c[data-tone="e"]{--g1:rgba(233,176,59,.45);--g2:rgba(42,120,214,.4)}
+.wr-c[data-tone="f"]{--g1:rgba(27,175,122,.55);--g2:rgba(60,195,217,.3)}
+.wr-c[data-tone="g"]{--g1:rgba(74,58,167,.7);--g2:rgba(42,120,214,.35)}
+.wr-c[data-tone="h"]{--g1:rgba(235,104,52,.5);--g2:rgba(233,176,59,.35)}
+.wr-c[data-tone="i"]{--g1:rgba(232,123,164,.5);--g2:rgba(144,133,233,.35)}
+.wr-c[data-tone="j"]{--g1:rgba(60,195,217,.4);--g2:rgba(27,175,122,.3)}
+.wr-in{opacity:0}
+.wr-card.on .wr-in{animation:wr-up .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0) * 110ms + 120ms)}
+@keyframes wr-up{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.wr-k{margin:0;font-family:var(--f-display);font-weight:600;text-transform:uppercase;letter-spacing:.14em;font-size:.95rem;color:rgba(234,246,248,.75)}
+.wr-huge{margin:0;font-family:var(--f-display);font-weight:700;font-size:clamp(5.5rem,30vw,9rem);line-height:.9;letter-spacing:-.02em;
+  background:linear-gradient(120deg,#fff 10%,#7fe6f5 50%,#f3d36e 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wr-big{margin:0;font-family:var(--f-display);font-weight:700;font-size:clamp(4rem,22vw,6.4rem);line-height:.95;letter-spacing:-.01em;color:#fff}
+.wr-big small{font-size:.38em;font-weight:600;color:rgba(234,246,248,.8)}
+.wr-word{text-transform:capitalize;font-size:clamp(3.2rem,17vw,5.2rem)}
+.wr-num{font-variant-numeric:tabular-nums}
+.wr-lead{margin:0;font-size:1.15rem;line-height:1.35;font-weight:500}
+.wr-soft{margin:0;color:rgba(234,246,248,.68);font-size:.92rem;line-height:1.4}
+.wr-tiles{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.wr-tiles span{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:8px 12px;font-size:.88rem}
+.wr-tiles b{font-family:var(--f-display);font-size:1.3rem;margin-right:3px}
+.wr-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wr-list>li{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.wr-list small{flex-basis:100%;color:rgba(234,246,248,.6);font-family:var(--f-mono);font-size:.78rem}
+.wr-gain{margin-left:auto;font-family:var(--f-display);font-size:1.25rem;font-weight:700;color:#f3d36e}
+.wr-scrollc{justify-content:flex-start;padding-top:24px}
+.wr-scroll{overflow-y:auto;max-height:52vh;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-right:2px}
+.wr-comp{flex-direction:column;align-items:stretch!important}
+.wr-comp p{margin:0}
+.wr-comp>p:first-child{text-transform:none}
+.wr-comp>p:first-child b::first-letter{text-transform:uppercase}
+.wr-csum{font-size:.85rem;color:rgba(234,246,248,.75)}
+.wr-res{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
+.wr-res li{display:grid;grid-template-columns:1fr auto;column-gap:8px;align-items:baseline;font-size:.88rem;padding:6px 0;border-top:1px solid rgba(234,246,248,.08)}
+.wr-res li:first-child{border-top:0}
+.wr-res li span{min-width:0}
+#wrapped .wr-res .wr-rmeta{grid-column:1/-1;display:flex;flex-direction:row;justify-content:flex-start;gap:8px;align-items:center;margin-top:2px;text-align:left}
+#wrapped .wr-res .wr-rmeta em{white-space:nowrap;flex:none}
+.wr-res li b{font-family:var(--f-mono);font-weight:500}
+.wr-res li small{color:rgba(234,246,248,.6);font-size:.78rem}
+.wr-res li em{font-style:normal;font-size:.72rem;font-weight:700;color:#2b1e00;background:#f3d36e;border-radius:99px;padding:1px 7px}
+.wr-bars2{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.wr-bar2{display:grid;grid-template-columns:5.2em 1fr 3em;align-items:center;gap:8px;font-size:.88rem}
+.wr-bar2 span{text-transform:capitalize}
+.wr-bar2 i{height:10px;border-radius:6px;background:rgba(255,255,255,.1);position:relative;overflow:hidden}
+.wr-bar2 i::after{content:"";position:absolute;inset:0 auto 0 0;width:0;border-radius:6px;background:linear-gradient(90deg,#9085e9,#e87ba4)}
+.wr-card.on .wr-bar2 i::after{animation:wr-grow 1s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0) * 110ms + 300ms)}
+@keyframes wr-grow{from{width:0}to{width:var(--w)}}
+.wr-bar2 b{font-family:var(--f-display);font-size:1.1rem;text-align:right}
+.wr-pill{display:inline-block;margin:4px 0 0;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1);font-weight:600;font-size:.9rem}
+.wr-pill.ok{background:linear-gradient(120deg,#f7df92,#d9a52c);color:#2b1e00}
+.wr-months{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;align-items:end;height:110px;margin-top:10px}
+.wr-months i{display:block;height:var(--h);min-height:3px;border-radius:5px 5px 2px 2px;background:rgba(255,255,255,.22);transform-origin:bottom}
+.wr-months i.top{background:linear-gradient(180deg,#f3d36e,#e87ba4)}
+.wr-card.on .wr-months i{animation:wr-rise .8s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--d,0) * 110ms + 120ms)}
+@keyframes wr-rise{from{opacity:0;transform:scaleY(0)}to{opacity:1;transform:none}}
+.wr-parts{display:flex;flex-wrap:wrap;gap:4px 12px}
+.wr-parts span{white-space:nowrap}
+.wr-mlab{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;text-align:center;font-size:.72rem;color:rgba(234,246,248,.55)}
+.wr-heatwrap{margin:6px -8px 0;overflow:hidden}
+.wr-heat{width:100%;height:auto;display:block}
+.wr-heat text{fill:rgba(234,246,248,.55);font-size:8px;font-family:var(--f-body)}
+.wr-heat rect,.wr-legend i{fill:rgba(255,255,255,.07);background:rgba(255,255,255,.07)}
+.wr-heat .l1,.wr-legend .l1{fill:#0f4a56;background:#0f4a56}
+.wr-heat .l2,.wr-legend .l2{fill:#15788b;background:#15788b}
+.wr-heat .l3,.wr-legend .l3{fill:#2db4ca;background:#2db4ca}
+.wr-heat .l4,.wr-legend .l4{fill:#8eeaf7;background:#8eeaf7}
+.wr-heat .lf{fill:rgba(255,255,255,.025)}
+.wr-card.on .wr-heat rect{animation:wr-cell .5s ease both;animation-delay:calc(var(--w) * 14ms + 250ms)}
+@keyframes wr-cell{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
+.wr-heat rect{transform-box:fill-box;transform-origin:center}
+.wr-legend{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.wr-legend i{display:inline-block;width:10px;height:10px;border-radius:2px}
+.wr-sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}
+.wr-sum div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:12px}
+.wr-sum b{display:block;font-family:var(--f-display);font-size:2rem;line-height:1;color:#fff}
+.wr-sum span{font-size:.85rem;color:rgba(234,246,248,.7)}
+.wr-acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.wr-btn{font:inherit;font-weight:600;border-radius:99px;padding:10px 18px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;cursor:pointer}
+.wr-btn.primary{background:#fff;color:#04141a;border-color:#fff}
+.wr-nav{display:flex;align-items:center;justify-content:center;gap:18px;padding:6px 0 12px;position:relative;z-index:3}
+.wr-arrow{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:1.5rem;line-height:1;cursor:pointer}
+.wr-count{font-family:var(--f-mono);font-size:.8rem;color:rgba(234,246,248,.6);min-width:4em;text-align:center}
+.wr-confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.wr-teaser{padding:0!important;overflow:hidden;background:linear-gradient(120deg,#062330,#0b3c4c 55%,#2a2160)!important;border-color:transparent!important}
+.wr-teasebtn{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;width:100%;padding:12px 16px;border:0;background:transparent;color:#eaf6f8;font:inherit;text-align:left;cursor:pointer}
+.wr-tk{grid-column:1;font-family:var(--f-display);font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:#7fe6f5}
+.wr-teasebtn b{grid-column:1;font-family:var(--f-display);font-size:1.25rem;font-weight:600}
+.wr-tgo{grid-column:2;grid-row:1/3;font-size:1.5rem;color:#7fe6f5}
+.more-tile.more-wr svg{color:#e9b03b}
+@media (prefers-reduced-motion:reduce){.wr-card,.wr-card.on{transition:none}.wr-card.on .wr-in,.wr-card.on .wr-heat rect,.wr-card.on .wr-months i,.wr-card.on .wr-bar2 i::after,.wr-card.on .wr-c::before{animation:none}.wr-in{opacity:1}.wr-bar2 i::after{width:var(--w)}}
+
 .more-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* goals */
 .gl-card.done{border-color:var(--good)}
@@ -1127,6 +1249,13 @@ button.pl-item{cursor:pointer}
 .pl-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c,var(--accent));flex:none}
 .pl-dot.late{background:var(--bad)}
 .pl-day{display:flex;flex-direction:column;gap:2px}
+.pl-lessons li.cancelled{opacity:.62}
+.pl-lessons li.cancelled s{text-decoration-thickness:1.5px}
+.pl-off{font-size:.72rem;color:var(--bad);font-weight:600;text-transform:lowercase}
+.pl-cancelled{color:var(--bad)!important}
+.pl-cancelrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.pl-cancelrow label{display:flex;gap:6px;align-items:center;font-size:.9rem}
+.pl-cancelrow select{font:inherit;color:var(--fg);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:6px 8px;max-width:11rem}
 .pl-dh{font-weight:600;margin:6px 0 0!important}
 .pl-mhead{flex-wrap:nowrap}
 .pl-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -1343,10 +1472,6 @@ button.pl-item{cursor:pointer}
   </section>
 
   <!-- ================= HOMEWORK, SLEEP, BIRTHDAYS, GOALS, PORTFOLIO, LEARNING, SAVINGS (opened from "Więcej") ================= -->
-  <section class="view" id="v-homework" aria-labelledby="hw-title-main" hidden>
-    <header class="vh"><div><button type="button" class="btn link lf-back" data-goview="data">‹ Więcej</button><p class="eyebrow">Rytm</p><h1 id="hw-title-main">Zadania domowe</h1></div></header>
-    <div id="hwRoot"></div>
-  </section>
   <section class="view" id="v-sleep" aria-labelledby="sl-title-main" hidden>
     <header class="vh"><div><button type="button" class="btn link lf-back" data-goview="data">‹ Więcej</button><p class="eyebrow">Rytm</p><h1 id="sl-title-main">Sen</h1></div></header>
     <div id="slRoot"></div>
@@ -1366,10 +1491,12 @@ button.pl-item{cursor:pointer}
   <section class="view" id="v-study" aria-labelledby="st-title-main" hidden>
     <header class="vh"><div><button type="button" class="btn link lf-back" data-goview="data">‹ Więcej</button><p class="eyebrow">Rytm</p><h1 id="st-title-main">Nauka</h1></div></header>
     <nav class="tabs lf-tabs sttabs" role="tablist" aria-label="Nauka">
-      <button class="tab" role="tab" id="stt-matura" aria-selected="true">Matura</button>
+      <button class="tab" role="tab" id="stt-zadania" aria-selected="true">Zadania domowe</button>
+      <button class="tab" role="tab" id="stt-matura" aria-selected="false">Matura</button>
       <button class="tab" role="tab" id="stt-testy" aria-selected="false">SAT i angielski</button>
     </nav>
-    <div id="stRoot"></div>
+    <div id="hwRoot"></div>
+    <div id="stRoot" hidden></div>
   </section>
   <section class="view" id="v-savings" aria-labelledby="sv-title-main" hidden>
     <header class="vh"><div><button type="button" class="btn link lf-back" data-goview="data">‹ Więcej</button><p class="eyebrow">Rytm</p><h1 id="sv-title-main">Oszczędzanie</h1></div></header>
@@ -1494,6 +1621,7 @@ button.pl-item{cursor:pointer}
 <script src="swimcoach.js"></script>
 <script src="swimanalysis.js"></script>
 <script src="plan.js"></script>
+<script src="wrapped.js"></script>
 <script>
 const SAMPLE_CSV = /*SAMPLE_CSV*/null;
 // stage 2B: all data is in the data store (store.js, through bridge.js); the stage-1 keys are only read by the migration
@@ -1503,11 +1631,15 @@ const $ = id => document.getElementById(id);
 let swimTab = "ov";
 function setHash(h){ try{ history.replaceState(null, "", h); }catch(e){} }
 // the bottom bar: Dziś · Nawyki · Pływanie · Szkoła · Więcej; Cele, Portfolio, Nauka and Oszczędzanie open from "Więcej" (= the data view)
-const VIEWS = ["today","habits","swim","school","data","homework","sleep","birthdays","goals","portfolio","study","savings","settings"];
-const BAR_OF = { homework:"data", sleep:"data", birthdays:"data", goals:"data", portfolio:"data", study:"data", savings:"data", settings:"data" };
+const VIEWS = ["today","habits","swim","school","data","sleep","birthdays","goals","portfolio","study","savings","settings"];
+const BAR_OF = { sleep:"data", birthdays:"data", goals:"data", portfolio:"data", study:"data", savings:"data", settings:"data" };
 const VIEW_HASH = { today:"#dzis", habits:"#nawyki", school:"#szkola", data:"#dane", homework:"#zadania", sleep:"#sen", birthdays:"#urodziny", goals:"#cele", portfolio:"#portfolio", study:"#nauka", savings:"#oszczedzanie", settings:"#ustawienia" };
 let curView = null;
+// Zadania domowe (19.12.2026) are the first tab of Nauka: "homework" (#zadania, the links from Dziś) opens that tab
+const hwOpen = () => curView === "study" && Study.ui.tab === "zadania";
+const hashOf = v => (v === "study" ? (Study.ui.tab === "zadania" ? "#zadania" : "#nauka") : VIEW_HASH[v]);
 function showView(v){
+  if(v === "homework"){ Study.ui.tab = "zadania"; v = "study"; }
   if(!VIEWS.includes(v)) v = "today";
   if(curView === "savings" && v !== "savings") Savings.lock();      // savings lock themselves when left
   curView = v;
@@ -1516,7 +1648,7 @@ function showView(v){
   clearTimeout(showView.t); showView.t = setTimeout(() => ve.classList.remove("enter"), 800);
   for(const x of ["today","habits","swim","school","data"]) $("bb-"+x).toggleAttribute("aria-current", x === (BAR_OF[v] || v));
   if(v === "swim"){ showTab(swimTab); }
-  else { if(v === "birthdays") Birthdays.markSeen(); setHash(VIEW_HASH[v]); ({ today: Plan, school: School, homework: Homework, sleep: Sleep, birthdays: Birthdays, goals: Goals, portfolio: Portfolio, study: Study, savings: Savings, habits: Habits, settings: Settings }[v] || { render: renderData }).render(); }
+  else { if(v === "birthdays") Birthdays.markSeen(); setHash(hashOf(v)); ({ today: Plan, school: School, sleep: Sleep, birthdays: Birthdays, goals: Goals, portfolio: Portfolio, study: Study, savings: Savings, habits: Habits, settings: Settings }[v] || { render: renderData }).render(); }
   updateBadges();
   try{ window.scrollTo({top:0}); }catch(e){}
 }
@@ -1527,6 +1659,7 @@ const Records = window.RytmRecords;
 const Goals = window.RytmGoals, Portfolio = window.RytmPortfolio, Study = window.RytmStudy, Savings = window.RytmSavings, Plan = window.RytmPlan;
 const Homework = window.RytmHomework, Sleep = window.RytmSleep, Birthdays = window.RytmBirthdays, Settings = window.RytmSettings;
 const Analysis = window.RytmSwimAnalysis;
+const Wrapped = window.RytmWrapped;
 // "now" for the app: the phone's time, or the wall clock of the zone chosen in Ustawienia
 const appNow = () => Settings.now();
 document.addEventListener("click", e => { const b = e.target.closest("[data-goview]"); if(b) showView(b.dataset.goview); });
@@ -1539,16 +1672,16 @@ function updateBadges(){
   const tile = $("mt-birthdays"); if(tile && !!tile.querySelector(".more-dot") !== n > 0) renderMore();
 }
 function renderMore(){
-  const ic = { homework:'<rect x="5" y="3.5" width="14" height="17.5" rx="2"/><path d="M8.5 9l1.8 1.8L14 7.2M8.5 15h7" stroke-linecap="round" stroke-linejoin="round"/>',
-    sleep:'<path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z" stroke-linejoin="round"/><path d="M16 4.5h3l-3 3.5h3" stroke-linecap="round" stroke-linejoin="round"/>',
+  const ic = { sleep:'<path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z" stroke-linejoin="round"/><path d="M16 4.5h3l-3 3.5h3" stroke-linecap="round" stroke-linejoin="round"/>',
     birthdays:'<rect x="4" y="9.5" width="16" height="11" rx="1.5"/><path d="M4 13.5h16M12 9.5v11M12 9.5C10.5 6.5 7 6 7 8s2.5 1.5 5 1.5zm0 0c1.5-3 5-3.5 5-1.5s-2.5 1.5-5 1.5z" stroke-linejoin="round"/>',
     goals:'<path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke-linecap="round"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
     portfolio:'<rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17"/>',
     study:'<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z" stroke-linejoin="round"/>',
+    wrapped:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" stroke-linejoin="round"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" stroke-linejoin="round"/>',
     savings:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" stroke-linecap="round"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/>' };
-  const t = [["homework","Zadania domowe",Homework.summary()],["sleep","Sen",Sleep.summary()],["birthdays","Urodziny",Birthdays.summary()],["goals","Cele",Goals.summary()],["portfolio","Portfolio",Portfolio.summary()],["study","Nauka",Study.summary()],["savings","Oszczędzanie",Savings.summary()]];
+  const t = [["study","Nauka",Homework.openCount() ? Homework.summary() : Study.summary()],["sleep","Sen",Sleep.summary()],["birthdays","Urodziny",Birthdays.summary()],["goals","Cele",Goals.summary()],["portfolio","Portfolio",Portfolio.summary()],["savings","Oszczędzanie",Savings.summary()],["wrapped","Rytm Wrapped",Wrapped.tileText()]];
   const alert = Birthdays.alertCount();
-  $("moreTiles").innerHTML = t.map(([v,name,sub])=>`<button type="button" class="more-tile" id="mt-${v}" data-goview="${v}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">${ic[v]}</svg><span><b>${name}${v === "birthdays" && alert ? `<i class="more-dot" role="img" aria-label="nowe przypomnienie"></i>` : ""}</b><small>${esc(sub)}</small></span><span class="more-go" aria-hidden="true">›</span></button>`).join("");
+  $("moreTiles").innerHTML = t.map(([v,name,sub])=>`<button type="button" class="more-tile${v === "wrapped" ? " more-wr" : ""}" id="mt-${v}" ${v === "wrapped" ? `data-wropen="${Wrapped.yearFor(Plan.dayKey(appNow()))}"` : `data-goview="${v}"`}><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">${ic[v]}</svg><span><b>${name}${v === "birthdays" && alert ? `<i class="more-dot" role="img" aria-label="nowe przypomnienie"></i>` : ""}</b><small>${esc(sub)}</small></span><span class="more-go" aria-hidden="true">›</span></button>`).join("");
 }
 function showTab(which){
   swimTab = which;
@@ -2160,7 +2293,7 @@ function habitsPersist(){
 function schoolPersist(){
   const B = RytmData.bridge;
   return { load: ()=>B.loadSchool(), save: s=>B.saveSchool(s), whenSaved: RytmData.whenSaved, writable: ()=>RytmData.mode === "normal",
-    onChange: ()=>{ if(curView === "today") Plan.render(); else if(curView === "homework") Homework.render(); } };
+    onChange: ()=>{ if(curView === "today") Plan.render(); else if(hwOpen()) Homework.render(); } };
 }
 function recordsPersist(){
   const B = RytmData.bridge;
@@ -2185,7 +2318,7 @@ function planWidgets(T){
   const tm = Plan.addDays(T, 1), sc = School.exportState(), subj = id => (sc.subjects.find(s=>s.id === id) || { name: "?" }).name;
   const kind = id => (School.CATS.find(c=>c.id === id) || { name: "test" }).name.toLowerCase();
   const tests = sc.tests.filter(t=>t.date === tm && !t.gid).map(t=>`${subj(t.sid)}${t.retake ? " (poprawa)" : ""} — ${kind(t.cat)}`);
-  return [Sleep.widget(T, { tomorrowTests: tests, tomorrowHomework: Homework.openOn(tm).length }), Homework.widget(T), Birthdays.widget(T)];
+  return [Sleep.widget(T, { tomorrowTests: tests, tomorrowHomework: Homework.openOn(tm).length }), Homework.widget(T), Birthdays.widget(T), Wrapped.widget(T)];
 }
 // what the homework list needs: Szkoła's subjects and the timetable (the next lesson of a subject = the default day)
 function homeworkSources(){ return { subjects: School.exportState().subjects.map(s=>({ id:s.id, name:s.name })), lessonsOn: k=>Plan.lessonsOn(Plan.state, k) }; }
@@ -2195,6 +2328,21 @@ function analysisSources(){
     sleep: ()=>Sleep.exportState(), exams: ()=>School.exportState().tests.map(t=>t.date),
     sig: ()=>{ const r = Records.exportState(); return JSON.stringify(store.bad) + "|" + (r.entries || []).length + "|" + JSON.stringify(r.entries || []).length; },
     visible: ()=>!$("v-swim").hidden && swimTab === "an", redrawTraining: ()=>Trainings.render(), goAttendance: ()=>showTab("fr") };
+}
+// for Rytm Wrapped: the whole year from this device (the real data, also while the example records are shown)
+function wrappedSources(){
+  const acts = {}; for(const [id,p] of Object.entries(store.acts)) acts[id] = Swim.unpack(p);
+  const sc = School.exportState(), SC = School, T = Plan.dayKey(appNow()), y0 = SC.schoolYearOf(T), term = SC.termOf(T, sc.settings.semEnd);
+  const O = SC.overview(sc, SC.range(y0, term, sc.settings.semEnd));
+  let H = null; try{ H = Habits.exportState(); }catch(e){}
+  const HC = Habits.core, hab = id => H && H.habits.find(h => h.id === id);
+  const habits = H && Array.isArray(H.habits) ? { list: H.habits.map(h => ({ id: h.id, name: h.name })),
+    on: (id, k) => { const h = hab(id); return !!h && k >= HC.since(H, h) && HC.scheduled(h, k) && !HC.isSkipped(H, k); },
+    done: (id, k) => { const h = hab(id); return !!h && HC.isDone(h, (H.log[k] || {})[h.id]); },
+    dayFrac: k => { const d = HC.daySummary(H, k); return d.total ? d.frac : 0; } } : null;
+  return { trainings: Trainings.list(), records: Records.merge(acts, store.bad), manual: Records.state.entries, points: window.RytmSwimStats.points,
+    attendance: Attendance.exportState(), events: Plan.state.events, tests: sc.tests, grades: sc.grades, homework: Homework.state.items, nights: Sleep.exportState().nights, habits,
+    school: { avg: O.avg, pasek: O.pasek, threshold: sc.settings.pasek, term: `${term === "I" ? "I" : "II"} semestr ${y0}/${String((y0 + 1) % 100).padStart(2, "0")}` } };
 }
 // for sleep: was there a training that started after 16:00 on day k
 function sleepSources(){ return { eveningTraining: k=>Trainings.list().some(t=>t && t.date instanceof Date && Plan.dayKey(t.date) === k && t.date.getHours() >= 16) }; }
@@ -2212,7 +2360,7 @@ function attendancePersist(){
     openTraining: id=>openTraining(id) };
 }
 // Ustawienia: the time zone moves "now" in every section; the language switches the screen (i18n.js)
-const CLOCKED = () => [Attendance, School, Records, Goals, Portfolio, Study, Savings, Homework, Sleep, Birthdays, Plan, Habits, Analysis];
+const CLOCKED = () => [Attendance, School, Records, Goals, Portfolio, Study, Savings, Homework, Sleep, Birthdays, Plan, Habits, Analysis, Wrapped];
 function applyZone(){
   const fn = ()=>Settings.now();
   for(const m of CLOCKED()) if(m && m.setClock) m.setClock(fn);
@@ -2252,7 +2400,7 @@ if(window.RytmI18n) RytmI18n.setUserStrings(userStrings);
 function redrawView(){
   if(!curView) return;
   if(curView === "swim") showTab(swimTab);
-  else ({ today: Plan, school: School, homework: Homework, sleep: Sleep, birthdays: Birthdays, goals: Goals, portfolio: Portfolio, study: Study, savings: Savings, habits: Habits, settings: Settings }[curView] || { render: renderData }).render();
+  else ({ today: Plan, school: School, sleep: Sleep, birthdays: Birthdays, goals: Goals, portfolio: Portfolio, study: Study, savings: Savings, habits: Habits, settings: Settings }[curView] || { render: renderData }).render();
   if(curView === "data") renderMore();
   updateBadges();
 }
@@ -2270,13 +2418,14 @@ function useData(){
   Records.attach(recordsPersist());
   Goals.attach(partPersist("goals"));
   Portfolio.attach(partPersist("portfolio", { trainings: ()=>Trainings.list() }));
-  Study.attach(partPersist("study"));
+  Study.attach(partPersist("study", { homework: ()=>Homework.render(), onTab: ()=>{ if(curView === "study") setHash(hashOf("study")); } }));
   Savings.attach(partPersist("savings"));
   Homework.attach(partPersist("homework", { sources: homeworkSources, go: planGo, onChange: refreshToday }));
   Sleep.attach(partPersist("sleep", { sources: sleepSources, go: planGo, onChange: refreshToday }));
   // a change made while looking at Urodziny (e.g. a new person in a week) is already read
   Analysis.attach(partPersist("swim", analysisSources()));
   Birthdays.attach(partPersist("birthdays", { go: planGo, onChange: ()=>{ if(curView === "birthdays") Birthdays.markSeen(); refreshToday(); updateBadges(); } }));
+  Wrapped.attach({ sources: wrappedSources });
   Plan.attach(partPersist("plan", { sources: planSources, go: planGo, saveTest: t=>School.saveTest(t), deleteTest: id=>School.deleteTest(id) }));
   const csv = RytmData.bridge.loadCsv();
   all = []; csvText = null;
@@ -2292,7 +2441,7 @@ Trainings.mount({ onDelete: deleteTraining, comp: t=>Attendance.compOf(t), compD
 Attendance.mount();
 School.mount();
 Records.mount();
-Goals.mount(); Portfolio.mount(); Study.mount(); Savings.mount(); Plan.mount(); Homework.mount(); Sleep.mount(); Birthdays.mount(); Settings.mount(); Analysis.mount();
+Goals.mount(); Portfolio.mount(); Study.mount(); Savings.mount(); Plan.mount(); Wrapped.mount(); Homework.mount(); Sleep.mount(); Birthdays.mount(); Settings.mount(); Analysis.mount();
 $("recAdd").addEventListener("click", ()=>{ if(!demo) Records.openAdd({ pool: recPool || undefined }); });
 window.RytmApp = { useData, exportBackup };
 window.RytmApp.ready = (async ()=>{

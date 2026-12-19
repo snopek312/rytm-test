@@ -58,7 +58,8 @@
     if (!subject || typeof lessonsOn !== "function") return false;
     const n = fold(subject.name);
     let list = []; try { list = lessonsOn(k) || []; } catch (e) {}
-    return list.some(l => { const m = fold(l.subject); return m === n || m.endsWith(" " + n) || n.endsWith(" " + m); });
+    // a lesson cancelled that day (an event in Szkoła, e.g. a school trip, 19.12.2026) does not count
+    return list.some(l => { if (l.cancelled) return false; const m = fold(l.subject); return m === n || m.endsWith(" " + n) || n.endsWith(" " + m); });
   }
   // the next day after `today` with a lesson of this subject, within two weeks
   function nextLesson(subject, today, lessonsOn) {
@@ -354,9 +355,11 @@
   }
   function summary() { const T = today(), G = groups(S, T), n = G.late.length + G.today.length + G.tomorrow.length + G.week.length + G.later.length;
     return n ? `Na jutro: ${G.tomorrow.length}${G.late.length ? ` · zaległe: ${G.late.length}` : ""} · razem ${n}` : "Nic nie jest zadane"; }
+  // how many are still to do (late ones too): Więcej shows the homework on the Nauka tile only then
+  function openCount() { const G = groups(S, today()); return G.late.length + G.today.length + G.tomorrow.length + G.week.length + G.later.length; }
   function setClock(fn) { now = fn || (() => new Date()); }
 
-  const api = Object.assign({}, core, { attach, render, mount, exportState, setClock, summary, widget, ui, canWrite, openOn: k => openOn(S, k) });
+  const api = Object.assign({}, core, { attach, render, mount, exportState, setClock, summary, openCount, widget, ui, canWrite, openOn: k => openOn(S, k) });
   Object.defineProperty(api, "state", { get: exportState, enumerable: true });
   g.RytmHomework = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

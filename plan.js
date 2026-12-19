@@ -8,6 +8,10 @@
 //    cats:[{id, name, color, legend, builtin}]}
 // An event's time is optional; "end" (4.12.2026) is the hour it ends — only with a start, later than it, the same day; "place"
 // (4.12.2026) is where (free text). A place gets a link that opens the Maps app — only when tapped: nothing is sent by itself.
+// "cancel" (19.12.2026): {from, to} = lessons from..to (numbers of the timetable) that do not take place that day because of
+// the event (e.g. a school trip), or null; only offered for events in the category "Szkoła". Those lessons are shown struck
+// out, "Teraz / Następna lekcja" skips them and so does the default day of homework. An older version of the app drops
+// this field when it loads a backup (as with "end"/"place").
 (function (g) {
   "use strict";
 
@@ -60,6 +64,21 @@
     return (Array.isArray(list) ? list : []).filter(l => l && Number.isInteger(l.n) && l.n >= 0 && l.n <= MAXN && str(l.subject, 40) && !seen.has(l.n) && seen.add(l.n))
       .map(l => ({ n: l.n, subject: str(l.subject, 40), room: str(l.room, 12) })).sort((a, b) => a.n - b.n);
   }
+  // lessons cancelled by an event: whole numbers of the timetable, from ≤ to (turned round when typed the other way)
+  function normCancel(c) {
+    if (!c || typeof c !== "object") return null;
+    const ok = v => Number.isInteger(v) && v >= 0 && v <= MAXN;
+    let from = ok(c.from) ? c.from : null, to = ok(c.to) ? c.to : null;
+    if (from == null && to == null) return null;
+    if (from == null) from = to; if (to == null) to = from;
+    return from <= to ? { from, to } : { from: to, to: from };
+  }
+  // the numbers of the lessons cancelled on day k, each with the event that cancels it: Map n -> title
+  function cancelledOn(state, k) {
+    const m = new Map();
+    for (const e of state.events) if (e.date === k && e.cancel) for (let n = e.cancel.from; n <= e.cancel.to; n++) if (!m.has(n)) m.set(n, e.title);
+    return m;
+  }
   function normalize(raw) {
     const o = raw && typeof raw === "object" ? raw : null;
     if (!o) return defaults();
@@ -72,7 +91,7 @@
     const events = (Array.isArray(o.events) ? o.events : []).filter(e => e && typeof e.id === "string" && e.id && !ids.has(e.id) && str(e.title, 80) && DAY.test(e.date || "") && ids.add(e.id))
       .map(e => { const time = HM.test(e.time || "") ? e.time : null;
         return { id: e.id, title: str(e.title, 80), date: e.date, time, end: time && HM.test(e.end || "") && e.end > time ? e.end : null, place: str(e.place, 120),
-          cat: typeof e.cat === "string" && CAT_ID.test(e.cat) ? e.cat : "inne", note: str(e.note, 200) }; });
+          cat: typeof e.cat === "string" && CAT_ID.test(e.cat) ? e.cat : "inne", note: str(e.note, 200), cancel: normCancel(e.cancel) }; });
     return { v: 1, bells, lessons, events, cats: normCats(o.cats) };
   }
   const NO_CAT = { id: "", name: "Bez kategorii", color: "muted", legend: false, builtin: false, missing: true };
@@ -81,12 +100,14 @@
   const timeText = e => (e.time ? e.time + (e.end ? "–" + e.end : "") : "");
   // the link that opens the place in the Maps app (on the iPhone: Apple Maps); used only when the user taps it
   const mapUrl = place => "https://maps.apple.com/?q=" + encodeURIComponent(String(place || "").trim());
-  // today's lessons with their bell times
+  // today's lessons with their bell times; a lesson cancelled by an event has cancelled: true and why (the event's title)
   function lessonsOn(state, k) {
-    return (state.lessons[isoDow(k)] || []).map(l => { const b = state.bells.find(x => x.n === l.n); return { n: l.n, subject: l.subject, room: l.room, from: b.from, to: b.to }; });
+    const off = cancelledOn(state, k);
+    return (state.lessons[isoDow(k)] || []).map(l => { const b = state.bells.find(x => x.n === l.n), o = { n: l.n, subject: l.subject, room: l.room, from: b.from, to: b.to };
+      if (off.has(l.n)) { o.cancelled = true; o.why = off.get(l.n); } return o; });
   }
-  // the lesson going on at hh:mm, and the next one
-  function nowLesson(list, hm) { return { current: list.find(l => l.from <= hm && hm < l.to) || null, next: list.find(l => l.from > hm) || null }; }
+  // the lesson going on at hh:mm, and the next one (cancelled lessons are skipped)
+  function nowLesson(list, hm) { const on = list.filter(l => !l.cancelled); return { current: on.find(l => l.from <= hm && hm < l.to) || null, next: on.find(l => l.from > hm) || null }; }
 
   // everything on day k except the lessons, in a fixed order (timed events first, by their time)
   // src: {school:{tests, subjects}, schoolCats, attendance:{cancelled}, goalsDue(from, to), birthdaysOn(k)}
@@ -98,7 +119,7 @@
     for (const t of (sc && sc.tests) || []) if (t.date === k)
       out.push({ kind: "test", title: `${subj(t.sid) ? subj(t.sid).name : "?"}${t.retake ? " (poprawa)" : ""}`, sub: t.topic || "", tag: kindName(t.cat).toLowerCase(), cat: "test", tid: t.id, done: !!t.gid });
     for (const x of (s.goalsDue ? s.goalsDue(k, k) : [])) out.push({ kind: "cel", title: x.step.title, sub: x.goal.title, cat: "cel", gid: x.goal.id });
-    for (const e of state.events) if (e.date === k) out.push({ kind: "wydarzenie", title: e.title, sub: e.note, time: e.time, end: e.end, place: e.place, cat: e.cat, id: e.id });
+    for (const e of state.events) if (e.date === k) out.push({ kind: "wydarzenie", title: e.title, sub: e.note, time: e.time, end: e.end, place: e.place, cat: e.cat, id: e.id, cancel: e.cancel });
     return out.sort((a, b) => (a.time && b.time ? (a.time < b.time ? -1 : a.time > b.time ? 1 : 0) : a.time ? -1 : b.time ? 1 : KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)));
   }
   // the days of a month view: whole weeks from Monday; each with the categories on it (for the dots)
@@ -158,7 +179,14 @@
     return normalize(next);
   }
 
-  const core = { COLORS, BUILTIN, DEFAULT_CATS, TEST_KINDS, BELLS, EXTRA_SUBJECTS, defaults, normalize, catOf, timeText, mapUrl, lessonsOn, nowLesson, agenda, monthGrid, codeOf, parseCode, applyCode, isoDow, dayKey, parseDay, addDays, daysBetween };
+  // the heading of a day ahead (19.12.2026, as in Szkoła → Sprawdziany): "Dziś", "Jutro", "czwartek (24.12)"
+  const WEEKDAYS = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"];
+  function dayLabel(T, k) {
+    const n = daysBetween(T, k), d = parseDay(k);
+    return n === 0 ? "Dziś" : n === 1 ? "Jutro" : `${WEEKDAYS[d.getDay()]} (${pad(d.getDate())}.${pad(d.getMonth() + 1)})`;
+  }
+
+  const core = { dayLabel, normCancel, cancelledOn, COLORS, BUILTIN, DEFAULT_CATS, TEST_KINDS, BELLS, EXTRA_SUBJECTS, defaults, normalize, catOf, timeText, mapUrl, lessonsOn, nowLesson, agenda, monthGrid, codeOf, parseCode, applyCode, isoDow, dayKey, parseDay, addDays, daysBetween };
 
   /* ================= view ================= */
   const doc = g.document;
@@ -202,7 +230,7 @@
   const item = i => {
     const c = catOf(S, i.cat);
     const tag = i.kind === "test" ? i.tag : i.kind === "zawody" ? "zawody" : i.kind === "urodziny" ? "urodziny" : i.kind === "cel" ? "krok celu" : c.name.toLowerCase();
-    const inner = `${dot(c.color, i.late ? "late" : "")}<span class="pl-it">${i.time ? `<b class="pl-time">${esc(timeText(i))}</b> ` : ""}${esc(i.title)}${i.done ? " ✓" : ""}${i.place ? `<small class="pl-place">📍 ${esc(i.place)}</small>` : ""}${i.sub ? `<small>${esc(i.sub)}</small>` : ""}</span><span class="pl-k">${esc(tag)}</span>`;
+    const inner = `${dot(c.color, i.late ? "late" : "")}<span class="pl-it">${i.time ? `<b class="pl-time">${esc(timeText(i))}</b> ` : ""}${esc(i.title)}${i.done ? " ✓" : ""}${i.place ? `<small class="pl-place">📍 ${esc(i.place)}</small>` : ""}${i.cancel ? `<small class="pl-cancelled">${cancelText(i.cancel)}</small>` : ""}${i.sub ? `<small>${esc(i.sub)}</small>` : ""}</span><span class="pl-k">${esc(tag)}</span>`;
     const dis = canWrite() ? "" : "disabled";
     if (i.kind === "wydarzenie") return `<li${i.place ? ` class="pl-evm"` : ""}><button type="button" class="pl-item" data-plact="editEv" data-id="${esc(i.id)}" ${dis}>${inner}</button>${i.place ? mapLink(i.place, "pl-map", "Mapa ↗") : ""}</li>`;
     if (i.kind === "test") return `<li><button type="button" class="pl-item" data-plact="editTest" data-id="${esc(i.tid)}" ${dis}>${inner}</button></li>`;
@@ -211,16 +239,17 @@
     if (i.kind === "urodziny") return `<li><button type="button" class="pl-item" data-plact="go" data-v="birthdays" data-arg="${esc(i.bid)}">${inner}</button></li>`;
     return `<li><div class="pl-item">${inner}</div></li>`;
   };
+  const cancelText = c => (c.from === c.to ? `odwołana lekcja ${c.from}` : `odwołane lekcje ${c.from}–${c.to}`);
   // a plain link: the Maps app opens only after a tap (target _blank: the app stays where it was)
   const mapLink = (place, cls, label) => `<a class="${cls}" href="${esc(mapUrl(place))}" target="_blank" rel="noopener noreferrer" aria-label="${esc("Pokaż na mapie: " + place)}">${label}</a>`;
   const addButtons = (k, s, label) => `<div class="actions"><button type="button" class="btn primary" data-plact="addEv" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ ${label}</button>${testsOk(s) ? `<button type="button" class="btn" data-plact="addTest" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ Test</button>` : ""}</div>`;
   function lessonsBlock(k, isToday) {
     const list = lessonsOn(S, k);
     if (!list.length) return isoDow(k) <= 5 ? `<p class="meta">Brak planu lekcji na ten dzień. <button type="button" class="btn link" data-plact="tab" data-v="lekcje">Ułóż plan lekcji</button></p>` : "";
-    const t = hm(), nl = isToday ? nowLesson(list, t) : { current: null, next: null };
+    const t = hm(), nl = isToday ? nowLesson(list, t) : { current: null, next: null }, on = list.filter(l => !l.cancelled), off = list.length - on.length;
     return `${isToday && (nl.current || nl.next) ? `<p class="pl-now">${nl.current ? `Teraz: <b>${esc(nl.current.subject)}</b> do ${esc(nl.current.to)}${nl.next ? ` · potem ${esc(nl.next.subject)} (${esc(nl.next.from)})` : " · ostatnia lekcja"}` : `Następna lekcja: <b>${esc(nl.next.subject)}</b> o ${esc(nl.next.from)}`}</p>` : ""}
-      <ol class="pl-lessons">${list.map(l => `<li class="${isToday && t >= l.to ? "past" : ""}${nl.current && nl.current.n === l.n ? " now" : ""}"><span class="pl-t">${esc(l.from)}</span><span class="pl-n">${l.n}.</span><span>${esc(l.subject)}</span><span class="meta">${l.room ? "s. " + esc(l.room) : ""}</span></li>`).join("")}</ol>
-      <p class="meta">${list.length} ${plural(list.length, "lekcja", "lekcje", "lekcji")}, ${esc(list[0].from)}–${esc(list[list.length - 1].to)}</p>`;
+      <ol class="pl-lessons">${list.map(l => `<li class="${isToday && t >= l.to ? "past" : ""}${nl.current && nl.current.n === l.n ? " now" : ""}${l.cancelled ? " cancelled" : ""}"${l.cancelled ? ` title="${esc("odwołana: " + l.why)}"` : ""}><span class="pl-t">${esc(l.from)}</span><span class="pl-n">${l.n}.</span><span>${l.cancelled ? `<s>${esc(l.subject)}</s> <small class="pl-off">odwołana</small>` : esc(l.subject)}</span><span class="meta">${l.room && !l.cancelled ? "s. " + esc(l.room) : ""}</span></li>`).join("")}</ol>
+      <p class="meta">${on.length ? `${on.length} ${plural(on.length, "lekcja", "lekcje", "lekcji")}, ${esc(on[0].from)}–${esc(on[on.length - 1].to)}` : "Wszystkie lekcje odwołane"}${off ? ` · odwołane: ${off}` : ""}</p>`;
   }
 
   function todayView() {
@@ -232,6 +261,10 @@
     const widgets = safe(() => (s.widgets ? s.widgets(T) : []), []);
     const days = [];
     for (let i = 1; i <= 7; i++) { const k = addDays(T, i), it = agenda(S, s, k); if (it.length) days.push({ k, it }); }
+    // announced tests further ahead (up to 5 weeks): under "Później", after the days
+    const later = (((s.school && s.school.tests) || []).filter(t => !t.gid && t.date > addDays(T, 7) && t.date <= addDays(T, 35)))
+      .sort((a, b) => (a.date < b.date ? -1 : 1)).map(t => { const i = agenda(S, { school: s.school, schoolCats: s.schoolCats }, t.date).find(x => x.tid === t.id);
+        return i && Object.assign({}, i, { sub: [cap(fmtShortDay.format(parseDay(t.date))), i.sub].filter(Boolean).join(" · ") }); }).filter(Boolean);
     const tests = days.reduce((a, d) => a + d.it.filter(x => x.kind === "test").length, 0);
     const chips = [hab && hab.total ? `<button type="button" class="chip" data-plact="go" data-v="habits">Nawyki: ${hab.done} z ${hab.total}${hab.done === hab.total ? " ✓" : ""}</button>` : "",
       tests ? `<button type="button" class="chip" data-plact="tab" data-v="kalendarz">${tests} ${plural(tests, "test", "testy", "testów")} w 7 dni</button>` : ""].join("");
@@ -246,8 +279,9 @@
       ${widgets.join("")}
       ${late.length ? `<section class="panel gl-late"><h2>Zaległe kroki celów</h2><ul class="pl-items">${late.slice(0, 6).map(x => item({ kind: "cel", title: x.step.title, sub: `${x.goal.title} · ${when(daysBetween(T, x.step.date))}`, cat: "cel", late: true, gid: x.goal.id })).join("")}</ul></section>` : ""}
       <section class="panel"><h2>Najbliższe 7 dni</h2>
-        ${days.length ? days.map(d => `<div class="pl-day"><p class="pl-dh">${esc(cap(fmtShortDay.format(parseDay(d.k))))} <span class="meta">· ${esc(when(daysBetween(T, d.k)))}</span></p><ul class="pl-items">${d.it.map(item).join("")}</ul></div>`).join("")
+        ${days.length ? days.map(d => `<div class="pl-day"><p class="pl-dh">${esc(dayLabel(T, d.k))}${daysBetween(T, d.k) > 1 ? ` <span class="meta">· ${esc(when(daysBetween(T, d.k)))}</span>` : ""}</p><ul class="pl-items">${d.it.map(item).join("")}</ul></div>`).join("")
           : `<p class="meta">W tym tygodniu nie ma testów, zawodów, kroków celów ani wydarzeń.</p>`}
+        ${later.length ? `<div class="pl-day pl-later"><p class="pl-dh">Później <span class="meta">· ${later.length} ${plural(later.length, "test", "testy", "testów")}</span></p><ul class="pl-items">${later.map(item).join("")}</ul></div>` : ""}
       </section>`;
   }
 
@@ -329,7 +363,17 @@
       <p class="pl-maprow"${(d.place || "").trim() ? "" : " hidden"}>${mapLink(d.place || "", "btn link pl-maplink", "Pokaż na mapie ↗")} <span class="meta">— otwiera Mapy dopiero po stuknięciu</span></p>
       <div class="sc-field"><span class="k">Kategoria</span><div class="sc-cats">${cats.map(c => `<button type="button" class="chip pl-catchip" data-plform="cat" data-v="${esc(c.id)}" aria-pressed="${d.cat === c.id}">${dot(c.color)}${esc(c.name)}</button>`).join("")}
         <button type="button" class="chip" data-plform="cats">✎ Kategorie</button></div></div>
+      ${d.cat === "szkola" ? cancelField(d) : ""}
       <label class="sc-field"><span class="k">Notatka</span><input name="note" type="text" maxlength="200" value="${esc(d.note)}"></label>`;
+  }
+  // "Odwołane lekcje: od lekcji [nr] do lekcji [nr]" — the numbers of that day's timetable (only for "Szkoła")
+  const cancelOpts = (k, v) => `<option value="">—</option>` + (DAY.test(k || "") ? S.lessons[isoDow(k)] || [] : []).map(l => `<option value="${l.n}"${String(v) === String(l.n) ? " selected" : ""}>${l.n}. ${esc(l.subject)}</option>`).join("");
+  function cancelField(d) {
+    const none = !(DAY.test(d.date || "") && (S.lessons[isoDow(d.date)] || []).length);
+    return `<div class="sc-field pl-cancel"><span class="k">Odwołane lekcje (opcjonalnie)</span>
+      <div class="pl-cancelrow"${none ? " hidden" : ""}><label>od lekcji <select name="cfrom" aria-label="Odwołane od lekcji">${cancelOpts(d.date, d.cfrom)}</select></label>
+        <label>do lekcji <select name="cto" aria-label="Odwołane do lekcji">${cancelOpts(d.date, d.cto)}</select></label></div>
+      <p class="meta pl-cancelnone"${none ? "" : " hidden"}>W planie lekcji nie ma lekcji tego dnia.</p></div>`;
   }
   function testForm(d, s) {
     const subs = (s.school && s.school.subjects) || [], names = s.schoolCats || [];
@@ -381,7 +425,7 @@
     const date = k || today(), first = userCats().find(c => c.id === "inne") || userCats()[0];
     const s = src(), subs = (s.school && s.school.subjects) || [];
     ui.sheet = Object.assign({ mode, back: null,
-      ev: { id: null, title: "", date, time: "", end: "", place: "", cat: first ? first.id : "inne", note: "" },
+      ev: { id: null, title: "", date, time: "", end: "", place: "", cat: first ? first.id : "inne", note: "", cfrom: "", cto: "" },
       test: { tid: null, sid: subs[0] ? subs[0].id : "", date, kind: "kart", topic: "", retake: false },
       cat: null }, extra || {});
     renderSheet();
@@ -391,7 +435,7 @@
   function readForm() {
     const f = $("plForm"), sh = ui.sheet; if (!f || !sh) return sh;
     const d = sh.mode === "ev" ? sh.ev : sh.mode === "test" ? sh.test : sh.mode === "cat" ? sh.cat : null;
-    if (d) for (const n of ["title", "date", "time", "end", "place", "note", "sid", "topic", "name"]) { const el = f.querySelector(`[name="${n}"]`); if (el) d[n] = el.value; }
+    if (d) for (const n of ["title", "date", "time", "end", "place", "note", "sid", "topic", "name", "cfrom", "cto"]) { const el = f.querySelector(`[name="${n}"]`); if (el) d[n] = el.value; }
     return sh;
   }
   const err = m => { const e = $("plErr"); if (e) e.textContent = m; return false; };
@@ -405,11 +449,13 @@
       if (d.end && !d.time) return err("Wpisz też, od której godziny.");
       if (d.end && d.end <= d.time) return err("Koniec musi być później niż początek (tego samego dnia).");
       const prev = exportState(), next = exportState();
-      const rec = { id: d.id || newId("e"), title, date: d.date, time: d.time || null, end: d.end || null, place: (d.place || "").trim().slice(0, 120), cat: d.cat || "inne", note: (d.note || "").trim() };
+      const cf = d.cfrom === "" || d.cfrom == null ? null : +d.cfrom, ct = d.cto === "" || d.cto == null ? null : +d.cto;
+      const cancel = d.cat === "szkola" ? normCancel({ from: cf, to: ct }) : null;
+      const rec = { id: d.id || newId("e"), title, date: d.date, time: d.time || null, end: d.end || null, place: (d.place || "").trim().slice(0, 120), cat: d.cat || "inne", note: (d.note || "").trim(), cancel };
       const old = d.id && next.events.find(x => x.id === d.id);
       if (old) Object.assign(old, rec); else next.events.push(rec);
       closeSheet();
-      return save(next, `${old ? "Zapisano" : "Dodano"}: ${title}, ${fmtShortDay.format(parseDay(rec.date))}${rec.time ? " " + timeText(rec) : ""}.`, prev);
+      return save(next, `${old ? "Zapisano" : "Dodano"}: ${title}, ${fmtShortDay.format(parseDay(rec.date))}${rec.time ? " " + timeText(rec) : ""}${cancel ? ` · ${cancelText(cancel)}` : ""}.`, prev);
     }
     if (sh.mode === "test") {
       const d = sh.test;
@@ -468,6 +514,14 @@
 
   // the map link under the place follows what is typed (hidden while the field is empty)
   function onSheetInput(e) {
+    // another day: the lesson numbers under "Odwołane lekcje" follow that day's timetable
+    if (e.target && e.target.name === "date" && ui.sheet && ui.sheet.mode === "ev") {
+      const box = doc.querySelector("#plForm .pl-cancel"); if (!box) return;
+      const k = e.target.value, has = DAY.test(k || "") && (S.lessons[isoDow(k)] || []).length;
+      for (const n of ["cfrom", "cto"]) { const sel = box.querySelector(`[name="${n}"]`); if (sel) sel.innerHTML = cancelOpts(k, ""); }
+      box.querySelector(".pl-cancelrow").hidden = !has; box.querySelector(".pl-cancelnone").hidden = !!has;
+      return;
+    }
     if (!e.target || e.target.name !== "place") return;
     const row = doc.querySelector("#plForm .pl-maprow"), a = row && row.querySelector("a"), v = e.target.value.trim();
     if (!row || !a) return;
@@ -494,7 +548,7 @@
     else if (a === "addEv") { if (canWrite()) openSheet("ev", b.dataset.v); }
     else if (a === "addTest") { if (canWrite()) openSheet("test", b.dataset.v); }
     else if (a === "cats") { if (canWrite()) openSheet("cats", today()); }
-    else if (a === "editEv") { const x = S.events.find(y => y.id === b.dataset.id); if (x && canWrite()) { openSheet("ev", x.date); ui.sheet.ev = Object.assign({}, x, { time: x.time || "", end: x.end || "", place: x.place || "" }); renderSheet(); } }
+    else if (a === "editEv") { const x = S.events.find(y => y.id === b.dataset.id); if (x && canWrite()) { openSheet("ev", x.date); ui.sheet.ev = Object.assign({}, x, { time: x.time || "", end: x.end || "", place: x.place || "", cfrom: x.cancel ? String(x.cancel.from) : "", cto: x.cancel ? String(x.cancel.to) : "" }); renderSheet(); } }
     else if (a === "editTest") {
       const s = src(), t = ((s.school && s.school.tests) || []).find(y => y.id === b.dataset.id);
       if (t && canWrite()) { openSheet("test", t.date); ui.sheet.test = { tid: t.id, sid: t.sid, date: t.date, kind: t.cat, topic: t.topic || "", retake: !!t.retake }; renderSheet(); }
