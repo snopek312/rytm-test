@@ -7,6 +7,8 @@
 //   English: i18n.js translates the screen; the names typed in by the user stay as typed.
 //   units (25.10.2026): how distances, pace (per 100 m / 100 yd) and efficiency are shown in Pływanie; everything stays saved in
 //   metres. Records keep the unit of their pool (a 25 m pool in metres, a 25 yd pool in yards). Shown through g.RytmUnits.
+//   look (20.12.2026), kept only once chosen: dark: true = always dark (else as the phone), oled: true = black background (with
+//   dark), accent: one of ACCENTS (else the usual turquoise).
 (function (g) {
   "use strict";
   const LANGS = ["pl", "en"];
@@ -17,6 +19,9 @@
   const REGIONS = { Europe: "Europa", America: "Ameryka", Asia: "Azja", Africa: "Afryka", Australia: "Australia", Pacific: "Pacyfik", Atlantic: "Atlantyk",
     Indian: "Ocean Indyjski", Antarctica: "Antarktyda", Arctic: "Arktyka" };
   const pad = n => String(n).padStart(2, "0");
+  // the colours of the accent: [dark screen, light screen]
+  const ACCENTS = { "": ["Turkus", "#3cc3d9", "#0a7f95"], blue: ["Niebieski", "#5b9df0", "#2563c9"], green: ["Zielony", "#4fcf8f", "#17804f"],
+    violet: ["Fioletowy", "#a394f0", "#6a52d6"], orange: ["Pomarańczowy", "#f0a050", "#b45a12"], pink: ["Różowy", "#ee7fa8", "#b8336a"] };
 
   function defaults() { return { v: 1, lang: "pl", tz: "", units: "m" }; }
   const YD = 0.9144;                       // one yard in metres
@@ -35,7 +40,11 @@
   const validZone = tz => typeof tz === "string" && tz.length > 0 && tz.length <= 64 && !!fmtOf(tz);
   function normalize(o) {
     o = o && typeof o === "object" && !Array.isArray(o) ? o : {};
-    return { v: 1, lang: LANGS.includes(o.lang) ? o.lang : "pl", tz: validZone(o.tz) ? o.tz : "", units: o.units === "yd" ? "yd" : "m" };
+    const out = { v: 1, lang: LANGS.includes(o.lang) ? o.lang : "pl", tz: validZone(o.tz) ? o.tz : "", units: o.units === "yd" ? "yd" : "m" };
+    if (o.dark === true) out.dark = true;
+    if (o.dark === true && o.oled === true) out.oled = true;
+    if (typeof o.accent === "string" && o.accent && ACCENTS[o.accent]) out.accent = o.accent;
+    return out;
   }
   // the wall clock in tz at the moment d: {year, month, day, hour, minute, second} or null
   function parts(tz, d) {
@@ -79,7 +88,7 @@
     return zoneCache;
   }
 
-  const core = { LANGS, REGIONS, YD, unitsOf, defaults, normalize, validZone, parts, zoneNow, offsetMin, utcLabel, phoneZone, zones };
+  const core = { ACCENTS, LANGS, REGIONS, YD, unitsOf, defaults, normalize, validZone, parts, zoneNow, offsetMin, utcLabel, phoneZone, zones };
 
   /* ================= view ================= */
   const doc = g.document;
@@ -96,7 +105,19 @@
   const hm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const zoneName = tz => (tz === "UTC" ? "UTC" : tz.replace(/_/g, " "));
 
-  function attach(persist) { P = persist || null; S = normalize(P && P.load ? P.load() : null); render(); }
+  function attach(persist) { P = persist || null; S = normalize(P && P.load ? P.load() : null); applyLook(); render(); }
+  // the look on the page: <html data-theme="dark" data-oled>, the accent as CSS variables (both themes)
+  const soft = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+  function applyLook() {
+    const root = doc.documentElement;
+    if (S.dark) root.setAttribute("data-theme", "dark"); else root.removeAttribute("data-theme");
+    if (S.oled) root.setAttribute("data-oled", ""); else root.removeAttribute("data-oled");
+    let st = doc.getElementById("rytmLook");
+    if (!S.accent) { if (st) st.remove(); return; }
+    if (!st) { st = doc.createElement("style"); st.id = "rytmLook"; doc.head.appendChild(st); }
+    const [, d, l] = ACCENTS[S.accent];
+    st.textContent = `:root{--accent:${l};--accent-soft:${soft(l, .14)}}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--accent:${d};--accent-soft:${soft(d, .16)}}}:root[data-theme="dark"]{--accent:${d};--accent-soft:${soft(d, .16)}}`;
+  }
   function exportState() { return JSON.parse(JSON.stringify(S)); }
   function save(next, okText) {
     if (!P || !P.save) return false;
@@ -105,7 +126,7 @@
     let res;
     try { res = { ok: true, saved: P.save(exportState()) }; }
     catch (e) { S = normalize(P.load ? P.load() : prev); render(); changed(); return false; }
-    render(); changed();
+    applyLook(); render(); changed();
     if (okText && P.whenSaved) P.whenSaved(res, () => say().info(okText));
     return true;
   }
@@ -132,6 +153,13 @@
         <div class="set-clock" aria-live="polite"><b>${esc(hm(n))}</b><span>${esc(fmtNow.format(n))} · <span translate="no">${esc(utcLabel(offsetMin(S.tz, d)))}${S.tz ? ` · ${esc(zoneName(S.tz))}` : ""}</span></span></div>
         ${other ? `<p class="meta">Na telefonie jest teraz ${esc(hm(d))}. Aplikacja liczy dzień i godzinę według wybranej strefy.</p>` : ""}
         <p class="meta">Strefa zmienia to, który jest dzień i godzina w aplikacji: Dziś, plan lekcji, zadania, sen, frekwencję i urodziny. Godziny treningów z zegarka i zapisane wpisy się nie zmieniają.</p></section>
+      <section class="panel set-look" aria-labelledby="setLookT"><h2 id="setLookT">Wygląd</h2>
+        <div class="seg" role="group" aria-label="Motyw">
+          <button type="button" class="seg-b" data-setact="dark" data-v="0" aria-pressed="${!S.dark}" ${dis}>Jak w telefonie</button>
+          <button type="button" class="seg-b" data-setact="dark" data-v="1" aria-pressed="${!!S.dark}" ${dis}>Zawsze ciemny</button></div>
+        ${S.dark ? `<label class="set-sw"><input type="checkbox" data-setact="oled" ${S.oled ? "checked" : ""} ${dis}><span>Czarne tło (OLED)</span></label>` : ""}
+        <p class="k set-k">Kolor akcentu</p>
+        <div class="set-acc" role="group" aria-label="Kolor akcentu">${Object.entries(ACCENTS).map(([id, [name, d]]) => `<button type="button" class="set-sw-c" data-setact="accent" data-v="${id}" aria-pressed="${(S.accent || "") === id}" aria-label="${esc(name)}" title="${esc(name)}" style="--c:${d}" ${dis}></button>`).join("")}</div></section>
       <p class="meta set-ver">Wersja aplikacji: <span translate="no">${esc((g.Rytm && g.Rytm.VERSION) || "—")}</span></p>`;
   }
   function onClick(e) {
@@ -141,6 +169,13 @@
       save(next, next.lang === "en" ? "Język: English." : "Język: polski.");
       if (P && P.onLang) try { P.onLang(S.lang); } catch (x) {}
     }
+    if (b.dataset.setact === "dark" && (b.dataset.v === "1") !== !!S.dark) {
+      const next = exportState(); next.dark = b.dataset.v === "1"; if (!next.dark) next.oled = false;
+      save(next, next.dark ? "Wygląd: zawsze ciemny." : "Wygląd: jak w telefonie.");
+    }
+    if (b.dataset.setact === "accent" && b.dataset.v !== (S.accent || "")) {
+      const next = exportState(); next.accent = b.dataset.v; save(next, `Kolor akcentu: ${ACCENTS[b.dataset.v][0].toLowerCase()}.`);
+    }
     if (b.dataset.setact === "units" && b.dataset.v !== S.units) {
       const next = exportState(); next.units = b.dataset.v === "yd" ? "yd" : "m";
       save(next, next.units === "yd" ? "Jednostki: jardy." : "Jednostki: metry.");
@@ -148,7 +183,8 @@
     }
   }
   function onChange(e) {
-    const el = e.target; if (!el.dataset || el.dataset.setzone === undefined || !canWrite()) return;
+    const el = e.target;
+    if (el.dataset && el.dataset.setact === "oled" && canWrite()) { const next = exportState(); next.oled = el.checked; save(next, el.checked ? "Czarne tło: włączone." : "Czarne tło: wyłączone."); return; } if (!el.dataset || el.dataset.setzone === undefined || !canWrite()) return;
     const next = exportState(); next.tz = validZone(el.value) ? el.value : "";
     save(next, next.tz ? `Strefa czasowa: ${zoneName(next.tz)} (${utcLabel(offsetMin(next.tz, base()))}).` : "Strefa czasowa: automatycznie z telefonu.");
     if (P && P.onZone) try { P.onZone(S.tz); } catch (x) {}

@@ -19,7 +19,7 @@
   const FORMAT = 1;
   const HABIT_TYPES = ["count", "bool", "amount", "time"];
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
-  const PARTS = ["plan", "goals", "portfolio", "study", "savings", "homework", "sleep", "birthdays", "prefs", "swim"];
+  const PARTS = ["plan", "goals", "portfolio", "study", "savings", "homework", "sleep", "birthdays", "prefs", "swim", "meets", "piano", "visited"];
   const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
   // FNV-1a over the UTF-16 code units: detects a cut-off or hand-edited file (not a security measure)
@@ -51,6 +51,9 @@
       homework: ((data.homework && data.homework.items) || []).length,
       sleepNights: ((data.sleep && data.sleep.nights) || []).length,
       birthdays: ((data.birthdays && data.birthdays.people) || []).length,
+      meetStarts: ((data.meets && data.meets.meets) || []).reduce((a, m) => a + ((m && m.starts) || []).length, 0),
+      pianoSessions: ((data.piano && data.piano.sessions) || []).length,
+      visitedPlaces: ["eu", "pl", "us"].reduce((a, k) => a + ((data.visited && Array.isArray(data.visited[k])) ? data.visited[k].length : 0), 0),
       swimTests: ((data.swim && data.swim.css) || []).length + ((data.swim && data.swim.goals) || []).length,
       goals: ((data.goals && data.goals.goals) || []).length,
       portfolio: ((data.portfolio && data.portfolio.activities) || []).length + ((data.portfolio && data.portfolio.awards) || []).length,
@@ -183,6 +186,9 @@
     part("birthdays", "urodziny", v => Array.isArray(v.people) && v.people.every(x => isObj(x) && typeof x.id === "string" && typeof x.name === "string"));
     part("swim", "analiza pływania", v => (v.hrMax === undefined || v.hrMax === null || typeof v.hrMax === "number") && (v.born === undefined || v.born === null || typeof v.born === "number") && Array.isArray(v.css) && Array.isArray(v.goals)
       && v.css.every(x => isObj(x) && typeof x.id === "string" && typeof x.t400 === "number" && typeof x.t200 === "number") && v.goals.every(x => isObj(x) && typeof x.id === "string" && typeof x.time === "number"));
+    part("meets", "dzień zawodów", v => Array.isArray(v.meets) && v.meets.every(x => isObj(x) && typeof x.id === "string" && typeof x.date === "string" && Array.isArray(x.starts)));
+    part("piano", "pianino", v => Array.isArray(v.sessions) && v.sessions.every(x => isObj(x) && typeof x.id === "string" && typeof x.date === "string"));
+    part("visited", "byłem tu", v => ["eu", "pl", "us"].every(k => v[k] === undefined || (Array.isArray(v[k]) && v[k].every(x => typeof x === "string"))));
     part("prefs", "ustawienia", v => (v.lang === undefined || typeof v.lang === "string") && (v.tz === undefined || typeof v.tz === "string") && (v.units === undefined || typeof v.units === "string"));
     part("study", "nauka", v => Array.isArray(v.subjects) && Array.isArray(v.tests) && (v.current === undefined || (isObj(v.current) && (v.current.topics === undefined || Array.isArray(v.current.topics)) && (v.current.sessions === undefined || Array.isArray(v.current.sessions)))));
     part("savings", "oszczędzanie", v => (v.box === null || box(v.box)) && Array.isArray(v.old) && v.old.every(box));
@@ -212,6 +218,9 @@
     lost("homework", "Zadania domowe");
     lost("sleepNights", "Zapisane noce (sen)");
     lost("birthdays", "Urodziny");
+    lost("meetStarts", "Starty (dzień zawodów)");
+    lost("pianoSessions", "Ćwiczenia na pianinie");
+    lost("visitedPlaces", "Odwiedzone miejsca (Byłem tu)");
     lost("swimTests", "Testy CSS i cele startowe (analiza pływania)");
     if ((current.savings || 0) > (incoming.savings || 0)) out.push("Oszczędzanie: na urządzeniu są zaszyfrowane dane, a w kopii ich nie ma.");
     if (current.lastDay && incoming.lastDay && incoming.lastDay < current.lastDay)

@@ -140,27 +140,26 @@
     const dates = [...new Set(state.grades.filter(x => inRange(x.date, R)).map(x => x.date))].sort();
     return dates.map(d => ({ date: d, avg: overview(state, { start: R.start, end: d }).avg }));
   }
-  // announced tests by day (19.12.2026): late (no result yet), "Dziś", "Jutro", the next days by name ("czwartek (24.12)"),
-  // then "Później" (a week and more ahead). -> [{key, label, date|null, items}] in that order, empty groups left out
+  // announced tests by day (20.12.2026): only today's and later ones, one group per day that has a test:
+  // "Dziś", "Jutro", then "wtorek, 22.12". -> [{key, label, date, items}] in date order. recentTests: the last `days` days.
   const WEEKDAYS = ["niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"];
   function dayLabel(T, k) {
     const n = daysBetween(T, k), d = parseDay(k);
-    return n === 0 ? "Dziś" : n === 1 ? "Jutro" : `${WEEKDAYS[d.getDay()]} (${pad(d.getDate())}.${pad(d.getMonth() + 1)})`;
+    return n === 0 ? "Dziś" : n === 1 ? "Jutro" : `${WEEKDAYS[d.getDay()]}, ${pad(d.getDate())}.${pad(d.getMonth() + 1)}`;
   }
-  function testGroups(tests, T, near = 7) {
-    const list = (tests || []).filter(t => t && !t.gid).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  function testGroups(tests, T) {
     const out = [], at = {};
-    const put = (key, label, date, t) => { if (!at[key]) { at[key] = { key, label, date, items: [] }; out.push(at[key]); } at[key].items.push(t); };
-    for (const t of list) {
-      const n = daysBetween(T, t.date);
-      if (n < 0) put("late", "Do wpisania wyniku", null, t);
-      else if (n < near) put(t.date, dayLabel(T, t.date), t.date, t);
-      else put("later", "Później", null, t);
+    for (const t of (tests || []).filter(t => t && !t.gid && daysBetween(T, t.date) >= 0).sort(byDate)) {
+      if (!at[t.date]) { at[t.date] = { key: t.date, label: dayLabel(T, t.date), date: t.date, items: [] }; out.push(at[t.date]); }
+      at[t.date].items.push(t);
     }
     return out;
   }
-
-  const core = { WEEKDAYS, dayLabel, testGroups, SUBJECTS, EXTENDED, CATS, GRADE_NAMES, DEFAULT_SETTINGS, defaults, normalize, avgTier, gradeOf, lowerLimit, schoolYearOf, yearRange, range, termOf, inRange,
+  function recentTests(tests, T, days = 7) {
+    return (tests || []).filter(t => { const n = t ? daysBetween(T, t.date) : 0; return n < 0 && n >= -days; }).sort((a, b) => -byDate(a, b));
+  }
+  const core = { WEEKDAYS, dayLabel, testGroups, recentTests, SUBJECTS, EXTENDED, CATS, GRADE_NAMES, DEFAULT_SETTINGS, defaults, normalize, avgTier, gradeOf, lowerLimit, schoolYearOf, yearRange, range, termOf, inRange,
     parts, stats, required, gradesNeeded, subjectGrades, overview, ranking, trend, slug, dayKey, parseDay, addDays, daysBetween, r1, r2, newId };
 
   /* ================= view ================= */
@@ -183,6 +182,7 @@
 
   let S = defaults(), P = null, now = () => new Date();
   const tierSeen = {};
+  const TABS = ["przedmioty", "analiza", "wykresy", "sprawdziany", "zadania"];
   const ui = { tab: "przedmioty", term: null, y0: null, sid: null, gid: null, sheet: null, chartSid: null, anFilter: "all", setOpen: false };
   let charts = [];
   const today = () => dayKey(now());
@@ -250,8 +250,13 @@
     charts.forEach(c => { try { c.destroy(); } catch (e) {} }); charts = [];
     const R = curRange(), Y = yearRange(ui.y0, S.settings.semEnd);
     if ($("scSub")) $("scSub").textContent = `${Y.label} · ${TERM_NAME[ui.term]}`;
-    for (const t of ["przedmioty", "analiza", "wykresy", "sprawdziany"]) { const b = $("sct-" + t); if (b) b.setAttribute("aria-selected", String(ui.tab === t)); }
+    for (const t of TABS) { const b = $("sct-" + t); if (b) b.setAttribute("aria-selected", String(ui.tab === t)); }
     if ($("scAdd")) $("scAdd").disabled = !canWrite();
+    // "Zadania" (20.12.2026): drawn by homework.js into #hwRoot, through the persist's homework()
+    const hw = $("hwRoot"), onHw = ui.tab === "zadania";
+    if (hw) hw.hidden = !onHw;
+    root.hidden = onHw;
+    if (onHw) { root.innerHTML = ""; renderSheet(); if (P && P.homework) try { P.homework(); } catch (e) {} return; }
     const bar = `<div class="sc-bar">
         <div class="sc-year"><button type="button" class="icon-btn" data-scact="yprev" aria-label="Poprzedni rok szkolny">‹</button><strong>${esc(Y.label)}</strong><button type="button" class="icon-btn" data-scact="ynext" aria-label="Następny rok szkolny" ${ui.y0 >= schoolYearOf(today()) ? "disabled" : ""}>›</button></div>
         <span class="seg small sc-terms" role="group" aria-label="Okres">${["I", "II", "rok"].map(t => `<button type="button" class="seg-b" data-scact="term" data-t="${t}" aria-pressed="${ui.term === t}">${t === "rok" ? "Rok" : t + " półr."}</button>`).join("")}</span>
@@ -402,23 +407,21 @@
 
   function testsView() {
     const T = today(), dis = canWrite() ? "" : "disabled";
-    const up = S.tests.filter(t => !t.gid).sort((a, b) => (a.date < b.date ? -1 : 1));
-    const done = S.tests.filter(t => t.gid).sort((a, b) => (a.date > b.date ? -1 : 1)).slice(0, 10);
-    const row = (t, grouped) => {
-      const s = sub(t.sid), d = daysBetween(T, t.date), st = stats(subjectGrades(S, t.sid, range(schoolYearOf(t.date), termOf(t.date, S.settings.semEnd), S.settings.semEnd)), S.settings);
+    const groups = testGroups(S.tests, T), recent = recentTests(S.tests, T);
+    const need = t => {
+      const s = sub(t.sid), st = stats(subjectGrades(S, t.sid, range(schoolYearOf(t.date), termOf(t.date, S.settings.semEnd), S.settings.semEnd)), S.settings);
       const target = s.target || (st.grade ? Math.min(6, st.grade + 1) : 5), rq = required(st, target, t.w, S.settings);
-      return `<li class="sc-test${d < 0 ? " past" : d <= 2 ? " soon" : ""}${grouped ? " nodate" : ""}">
-        ${grouped ? "" : `<span class="sc-when"><b>${esc(fmtShort.format(parseDay(t.date)))}</b><small>${when(d)}</small></span>`}
-        <span class="sc-tinfo"><b>${esc(s.name)}</b>${t.retake ? ` <span class="sc-retk">(poprawa)</span>` : ""} · ${esc(catName(t.cat))} (waga ${t.w})${t.topic ? `<br>${esc(t.topic)}` : ""}
-          <br><span class="meta">na ${target}: ${rq.free ? `${target} już masz` : rq.possible ? `potrzebujesz co najmniej ${pctTxt(Math.ceil(rq.pct * 10) / 10)}` : (n => n ? `jeden wynik nie wystarczy (potrzeba ${n} takich na 100%)` : "jeden wynik nie wystarczy")(gradesNeeded(st, target, t.w, S.settings))}</span></span>
-        <span class="sc-tbtns">${d <= 0 ? `<button type="button" class="btn primary" data-scact="result" data-tid="${t.id}" ${dis}>Wpisz wynik</button>` : ""}<button type="button" class="btn" data-scact="editTest" data-tid="${t.id}" ${dis}>Edytuj</button></span></li>`;
+      return `na ${target}: ${rq.free ? `${target} już masz` : rq.possible ? `potrzebujesz co najmniej ${pctTxt(Math.ceil(rq.pct * 10) / 10)}` : (n => n ? `jeden wynik nie wystarczy (potrzeba ${n} takich na 100%)` : "jeden wynik nie wystarczy")(gradesNeeded(st, target, t.w, S.settings))}`;
     };
-    const groups = testGroups(up, T);
+    const info = t => `<b>${esc(sub(t.sid).name)}</b>${t.retake ? ` <span class="sc-retk">(poprawa)</span>` : ""} · ${esc(catName(t.cat))} (waga ${t.w})${t.topic ? `<br>${esc(t.topic)}` : ""}`;
+    const row = t => `<li class="sc-test nodate${daysBetween(T, t.date) <= 1 ? " soon" : ""}">
+        <span class="sc-tinfo">${info(t)}<br><span class="meta">${need(t)}</span></span>
+        <span class="sc-tbtns"><button type="button" class="btn" data-scact="editTest" data-tid="${t.id}" ${dis}>Edytuj</button></span></li>`;
+    const past = t => { const x = t.gid ? gradeById(t.gid) : null, shown = x ? (t.retake && x.retake != null ? x.retake : x.pct) : null;
+      return `<li><span class="sc-rwhen">${esc(fmtShort.format(parseDay(t.date)))}</span><span class="sc-rtxt">${info(t).replace("<br>", " · ")}${shown != null ? ` · <span class="sc-dot ${gcls(gradeOf(shown, S.settings.th))}">${gradeOf(shown, S.settings.th)}</span> ${pctTxt(shown)}` : ""}</span></li>`; };
     return `<section class="panel"><div class="row"><h2>Zapowiedziane</h2><button type="button" class="btn primary" data-scact="addTest" ${dis}>+ Zapowiedz</button></div>
-        ${up.length ? groups.map(G => `<div class="sc-tgroup${G.key === "late" ? " late" : ""}"><h3 class="sc-tgh">${esc(G.label)}${G.date ? "" : ` <span class="meta">· ${G.items.length}</span>`}</h3><ul class="sc-tests">${G.items.map(t => row(t, !!G.date)).join("")}</ul></div>`).join("") : `<p class="meta">Nic nie jest zapowiedziane. Dodaj sprawdzian albo kartkówkę — zobaczysz, ile musisz dostać na wybraną ocenę.</p>`}</section>
-      ${done.length ? `<section class="panel"><h2>Ostatnio wpisane</h2><ul class="sc-done">${done.map(t => { const x = gradeById(t.gid), gr = gradeOf(x.pct, S.settings.th);
-        const shown = t.retake && x.retake != null ? x.retake : x.pct, g2 = gradeOf(shown, S.settings.th);
-        return `<li><span class="sc-dot ${gcls(g2)}">${g2}</span> <b>${esc(sub(t.sid).name)}</b>${t.retake ? " (poprawa)" : ""} · ${esc(catName(t.cat))} ${esc(fmtShort.format(parseDay(t.date)))} · ${pctTxt(shown)}${t.topic ? ` · ${esc(t.topic)}` : ""}</li>`; }).join("")}</ul></section>` : ""}`;
+        ${recent.length ? `<details class="sc-recent"><summary>Ostatnie <span class="meta">· ${recent.length}</span></summary><ul class="sc-done">${recent.map(past).join("")}</ul></details>` : ""}
+        ${groups.length ? groups.map(G => `<div class="sc-tgroup"><h3 class="sc-tgh">${esc(G.label)}</h3><ul class="sc-tests">${G.items.map(row).join("")}</ul></div>`).join("") : `<p class="meta">Nic nie jest zapowiedziane. Dodaj sprawdzian albo kartkówkę — zobaczysz, ile musisz dostać na wybraną ocenę.</p>`}</section>`;
   }
 
   function settingsView() {
@@ -634,7 +637,7 @@
     if (o) o.textContent = `${pctTxt(v)} → ${gradeOf(v, S.settings.th)}`;
     if (r) r.textContent = `średnia z przedmiotu: ${f1(st.avg)}% → ${f1(one.avg)}%, ocena ${st.grade} → ${one.grade}`;
   }
-  function showTab(t) { ui.tab = t; ui.gid = null; if (t !== "przedmioty") ui.sid = null; render(); try { g.scrollTo({ top: 0 }); } catch (x) {} }
+  function showTab(t) { ui.tab = TABS.includes(t) ? t : "przedmioty"; ui.gid = null; if (t !== "przedmioty") ui.sid = null; render(); try { g.scrollTo({ top: 0 }); } catch (x) {} }
 
   /* ---------- charts (Chart.js, local copy) ---------- */
   const css = n => getComputedStyle(doc.documentElement).getPropertyValue(n).trim();
@@ -704,7 +707,7 @@
       if (shift) tip.style.transform = `translateX(calc(-50% + ${Math.round(shift)}px))`;
     });
     root.addEventListener("toggle", e => { if (e.target.id === "scSet") ui.setOpen = e.target.open; }, true);
-    for (const t of ["przedmioty", "analiza", "wykresy", "sprawdziany"]) { const b = $("sct-" + t); if (b) b.addEventListener("click", () => showTab(t)); }
+    for (const t of TABS) { const b = $("sct-" + t); if (b) b.addEventListener("click", () => { showTab(t); if (P && P.onTab) try { P.onTab(t); } catch (e) {} }); }
     if ($("scAdd")) $("scAdd").addEventListener("click", () => { if (canWrite()) openSheet("grade", newGradeData()); });
     const sh = $("scSheet");
     if (sh) {

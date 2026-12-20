@@ -306,7 +306,84 @@
     return { nShort: short.length, nOk: ok.length, effRel: es && eo ? (es - eo) / eo : null, paceD: ps && po ? ps - po : null };
   }
 
-  const api = { DAY, STROKES, STROKE_NAME, STROKE_EN, HR_ZONES, PACE_ZONES, BASE, BASE_INFO, defaults, normalize, dayKey, parseDay, addDays, daysBetween, mean, sd,
+  /* ---------- Paczka 2 (20.12.2026): points over time, "kiedy złamię X s", Wnioski ---------- */
+  // every record improvement with its World Aquatics points, oldest first: [{date (ms), key, stroke, dist, pool, time, pts}]
+  function pointsHistory(recs) {
+    const out = [];
+    for (const [key, r] of Object.entries(recs || {})) {
+      const hist = (r.history && r.history.length ? r.history : [{ date: r.date, time: r.time }]);
+      for (const h of hist) { const pts = points(r.stroke, r.dist, r.pool, h.time); if (pts != null && h.date != null) out.push({ date: +h.date, key, stroke: r.stroke, dist: r.dist, pool: r.pool, time: h.time, pts }); }
+    }
+    return out.sort((a, b) => a.date - b.date || a.pts - b.pts);
+  }
+  // the best points of each stroke so far, after every change: {stroke: [{date, pts, key}]} (steps up only)
+  function pointsSeries(recs) {
+    const by = {}, cur = {};
+    for (const x of pointsHistory(recs)) {
+      // a record of one event can only grow, but the stroke's best is the best of all its events at that time
+      cur[x.stroke] = cur[x.stroke] || {}; cur[x.stroke][x.key] = Math.max(cur[x.stroke][x.key] || 0, x.pts);
+      const best = Math.max(...Object.values(cur[x.stroke])), list = by[x.stroke] || (by[x.stroke] = []);
+      if (!list.length || best > list[list.length - 1].pts) list.push({ date: x.date, pts: best, key: x.key });
+    }
+    return by;
+  }
+  // "kiedy złamię X s": a straight line through the last improvements of the record (time against days), from the record now
+  // -> {kind: "done"|"few"|"flat"|"far"|"date", n, date (YYYY-MM-DD), perMonth (s), since (first date used)}
+  function forecast(rec, goal, today, o = {}) {
+    if (!rec || !(goal > 0)) return { kind: "few", n: 0 };
+    if (rec.time <= goal + 1e-9) return { kind: "done", n: (rec.history || []).length };
+    const hist = (rec.history || []).filter(h => h.date != null && h.time > 0).slice().sort((a, b) => a.date - b.date).slice(-(o.last || 6));
+    const n = hist.length, span = n ? (hist[n - 1].date - hist[0].date) / 864e5 : 0;
+    if (n < 3 || span < (o.minDays || 28)) return { kind: n < 3 ? "few" : "short", n, span: Math.round(span) };
+    const xs = hist.map(h => (h.date - hist[0].date) / 864e5), ys = hist.map(h => h.time), mx = mean(xs), my = mean(ys);
+    const b = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) * (x - mx), 0);
+    if (!(b < -1e-4)) return { kind: "flat", n, since: dayKey(new Date(hist[0].date)) };
+    const last = dayKey(new Date(hist[n - 1].date)), need = (goal - rec.time) / b;     // days after the last record
+    let date = addDays(last, Math.ceil(need)); if (date < today) date = addDays(today, 1);
+    const perMonth = -b * 30;
+    if (daysBetween(today, date) > (o.maxDays || 2 * 365)) return { kind: "far", n, perMonth, since: dayKey(new Date(hist[0].date)) };
+    return { kind: "date", n, date, perMonth, since: dayKey(new Date(hist[0].date)), last };
+  }
+  // Wnioski: links between the sections, only from the user's data, and saying so when there is too little of it
+  const FEEL = [[0, "bardzo słabo"], [25, "słabo"], [50, "normalnie"], [75, "mocno"], [100, "bardzo mocno"]];
+  const feelName = v => (FEEL.find(([x]) => x === v) || FEEL.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a)))[1];
+  const nightMin = n => { const [bh, bm] = n.bed.split(":").map(Number), [wh, wm] = n.wake.split(":").map(Number); return ((wh * 60 + wm) - (bh * 60 + bm) + 1440) % 1440; };
+  // sleep the night before → pace (≥ min trainings on each side)
+  function insightSleep(list, nights, goalH, min = 3) {
+    if (!nights || !nights.length) return { id: "sleep", ok: false, why: "nosleep" };
+    const byDay = new Map(nights.filter(n => n && n.bed && n.wake).map(n => [n.date, nightMin(n)]));
+    const short = [], ok = [];
+    for (const t of swims(list)) { if (t.pace == null) continue; const d = byDay.get(dayKey(t.date)); if (d == null) continue; if (d < goalH * 60 - 60) short.push(t.pace); else if (d >= goalH * 60 - 30) ok.push(t.pace); }
+    if (short.length < min || ok.length < min) return { id: "sleep", ok: false, why: "few", nShort: short.length, nOk: ok.length, min, goalH };
+    return { id: "sleep", ok: true, nShort: short.length, nOk: ok.length, goalH, paceShort: mean(short), paceOk: mean(ok), d: mean(short) - mean(ok) };
+  }
+  // an evening training (from 17:00) the day before → the result of a test (praca klasowa, sprawdzian, kartkówka)
+  function insightEvening(list, grades, min = 3, fromHour = 17) {
+    const ev = new Set(swims(list).filter(t => t.date && t.date.getHours() >= fromHour).map(t => dayKey(t.date)));
+    const G = (grades || []).filter(x => x && ["pk", "spr", "kart"].includes(x.cat) && DAY.test(x.date || "") && typeof x.pct === "number");
+    if (!G.length) return { id: "evening", ok: false, why: "nogrades" };
+    if (!swims(list).length) return { id: "evening", ok: false, why: "notrain" };
+    const after = [], other = [];
+    for (const x of G) (ev.has(addDays(x.date, -1)) ? after : other).push(x.pct);
+    if (after.length < min || other.length < min) return { id: "evening", ok: false, why: "few", nAfter: after.length, nOther: other.length, min };
+    return { id: "evening", ok: true, nAfter: after.length, nOther: other.length, avgAfter: mean(after), avgOther: mean(other), d: mean(after) - mean(other) };
+  }
+  // the Garmin survey after the training (feel, RPE) → pace
+  function insightFeel(list, min = 3) {
+    const L = swims(list).filter(t => t.pace != null && (t.feel != null || t.rpe != null));
+    if (!L.length) return { id: "feel", ok: false, why: "nosurvey" };
+    const levels = FEEL.map(([v, name]) => { const p = L.filter(t => t.feel != null && feelName(t.feel) === name).map(t => t.pace); return { v, name, n: p.length, pace: p.length ? mean(p) : null }; }).filter(x => x.n);
+    const strong = L.filter(t => t.feel != null && t.feel >= 75).map(t => t.pace), rest = L.filter(t => t.feel != null && t.feel < 75).map(t => t.pace);
+    const rpe = L.filter(t => t.rpe != null), rpeAvg = rpe.length ? mean(rpe.map(t => t.rpe / 10)) : null;
+    const base = { id: "feel", n: L.length, levels, rpeAvg, nRpe: rpe.length };
+    if (strong.length < min || rest.length < min) return Object.assign(base, { ok: false, why: "few", nStrong: strong.length, nRest: rest.length, min });
+    return Object.assign(base, { ok: true, nStrong: strong.length, nRest: rest.length, paceStrong: mean(strong), paceRest: mean(rest), d: mean(strong) - mean(rest) });
+  }
+  function insights(D) {
+    return [insightSleep(D.trainings, D.sleep && D.sleep.nights, D.sleep ? D.sleep.hours : 8), insightEvening(D.trainings, D.grades), insightFeel(D.trainings)];
+  }
+
+  const api = { pointsHistory, pointsSeries, forecast, FEEL, feelName, insightSleep, insightEvening, insightFeel, insights, DAY, STROKES, STROKE_NAME, STROKE_EN, HR_ZONES, PACE_ZONES, BASE, BASE_INFO, defaults, normalize, dayKey, parseDay, addDays, daysBetween, mean, sd,
     hrMaxAuto, zoneOfHr, hrZoneSecs, zonesOver, cssOf, bestIn, bestOver, cssEstimate, cssNow, paceZone, paceZoneSecs, loadOf, loadStats, technique, techSeries, strokeMix,
     intervals, setsOf, setHistory, points, recordPoints, strengths, recordNews, inReach, trend, weekly, regularity, afterBreak, sleepEffect };
   g.RytmSwimStats = api;

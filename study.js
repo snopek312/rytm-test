@@ -4,8 +4,6 @@
 // Saved state (one record in meta "study"):
 //   {v:1, maturaDate, subjects:[{id, name, level, maybe, topics:[{id, name, st, catchup}]}], tests:[{id, kind, target, date, results:[{id, date, score, note}]}]}
 //   st: 0 not started, 1 covered (przerobione), 2 I know it (umiem), 3 revised (powtórzone)
-// Tabs (19.12.2026): "Zadania domowe" first and by default (drawn by homework.js into #hwRoot, through the persist's
-//   homework()), then "Matura" and "SAT i angielski".
 //   "current" (the "Na bieżąco" tab of 18.10.2026, taken out the same day at the user's wish): kept as it was saved, not shown
 (function (g) {
   "use strict";
@@ -109,8 +107,7 @@
   const say = () => (g.Rytm && g.Rytm.notify) || { info() {}, error() {} };
 
   let S = defaults(), P = null, now = () => new Date();
-  const TABS = ["zadania", "matura", "testy"];
-  const ui = { tab: "zadania", open: null, edit: false, filter: "all", sheet: null };
+  const ui = { tab: "matura", open: null, edit: false, filter: "all", sheet: null };
   const today = () => dayKey(now());
   const canWrite = () => !!(P && P.writable && P.writable());
   const changed = () => { if (P && P.onChange) try { P.onChange(); } catch (e) {} };
@@ -187,13 +184,8 @@
 
   function render() {
     const root = $("stRoot"); if (!root) return;
-    if (!TABS.includes(ui.tab)) ui.tab = "zadania";
-    for (const t of TABS) { const b = $("stt-" + t); if (b) b.setAttribute("aria-selected", String(ui.tab === t)); }
-    const hw = $("hwRoot"), onHw = ui.tab === "zadania";
-    if (hw) hw.hidden = !onHw;
-    root.hidden = onHw;
-    if (onHw) { root.innerHTML = ""; if (P && P.homework) try { P.homework(); } catch (e) {} }
-    else root.innerHTML = ui.tab === "testy" ? testsView() : maturaView();
+    for (const t of ["matura", "testy"]) { const b = $("stt-" + t); if (b) b.setAttribute("aria-selected", String(ui.tab === t)); }
+    root.innerHTML = ui.tab === "testy" ? testsView() : maturaView();
     renderSheet();
   }
 
@@ -287,7 +279,7 @@
   function mount() {
     const root = $("stRoot");
     if (root) { root.addEventListener("click", onClick); root.addEventListener("submit", onSubmit); root.addEventListener("change", onChange); }
-    for (const t of TABS) { const b = $("stt-" + t); if (b) b.addEventListener("click", () => { ui.tab = t; render(); if (P && P.onTab) try { P.onTab(t); } catch (e) {} }); }
+    for (const t of ["matura", "testy"]) { const b = $("stt-" + t); if (b) b.addEventListener("click", () => { ui.tab = t; render(); }); }
     const sh = $("stSheet");
     if (sh) { sh.addEventListener("click", onSheetClick); sh.addEventListener("submit", e => { e.preventDefault(); submitSheet(); }); }
     doc.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) closeSheet(); });
@@ -295,7 +287,7 @@
   function summary() { const o = overall(S); return S.maturaDate ? `Matura ${when(daysBetween(today(), S.maturaDate))} · ${o.pct}% opanowane` : `Matura i testy · ${o.pct}% opanowane`; }
   function setMaturaDate(k) { if (!DAY.test(k || "") || !canWrite()) return false; const prev = exportState(), next = exportState(); next.maturaDate = k; return save(next, `Data matury: ${fmtLong.format(parseDay(k))}.`, prev); }
   function setClock(fn) { now = fn || (() => new Date()); }
-  function showTab(t) { ui.tab = TABS.includes(t) ? t : "zadania"; render(); }
+  function showTab(t) { ui.tab = t === "testy" ? "testy" : "matura"; render(); }
 
   const api = Object.assign({}, core, { attach, render, mount, exportState, setClock, summary, showTab, setMaturaDate, ui, canWrite,
     datesBetween: (from, to) => datesBetween(S, from, to) });

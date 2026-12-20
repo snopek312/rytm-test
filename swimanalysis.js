@@ -49,7 +49,7 @@
   function inputs() {
     const list = (P && P.trainings ? P.trainings() : []) || [], T = today(), units = U();
     const att = P && P.attendance ? P.attendance() : null, sleep = P && P.sleep ? P.sleep() : null;
-    const sig = [list.length, list.length ? list[list.length - 1].id : "", T, units.u(), JSON.stringify(S), JSON.stringify(att), sleep ? sleep.nights.length + "|" + sleep.hours : "", P && P.sig ? P.sig() : ""].join("§");
+    const sig = [P && P.grades ? JSON.stringify(P.grades()).length : 0, list.length, list.length ? list[list.length - 1].id : "", T, units.u(), JSON.stringify(S), JSON.stringify(att), sleep ? sleep.nights.length + "|" + sleep.hours : "", P && P.sig ? P.sig() : ""].join("§");
     if (cache && cache.sig === sig && cache.list === list) return cache.D;
     const acts = {}; for (const t of list) if (t.fit) acts[t.fit.id] = t.fit;
     const bad = P && P.bad ? P.bad() || {} : {};
@@ -57,7 +57,7 @@
     const hrAuto = ST.hrMaxAuto(list), hrMax = S.hrMax || hrAuto;
     const D = { today: T, trainings: list, acts, bad, recs, att, swim: S, hrMax, hrMaxAuto: hrAuto, hrMaxFrom: S.hrMax ? "set" : hrAuto ? "auto" : null,
       css: ST.cssNow(S, acts, bad, T), sleep: sleep && sleep.nights && sleep.nights.length ? { nights: sleep.nights, hours: sleep.hours || 8 } : null,
-      exams: P && P.exams ? P.exams() || [] : [], units };
+      exams: P && P.exams ? P.exams() || [] : [], grades: P && P.grades ? P.grades() || [] : [], units };
     D.result = CO.analyse(D);
     cache = { sig, list, D };
     return D;
@@ -96,6 +96,71 @@
       ${shown.length ? listHtml(shown, l) : `<p class="meta">Brak komentarzy na tym poziomie.</p>`}
       ${pool.length > 12 ? `<div class="actions"><button type="button" class="btn link" data-anact="all">${ui.all ? "Pokaż mniej" : `Pokaż wszystkie (${pool.length})`}</button></div>` : ""}
     </section>`;
+  }
+  /* ---------- Wnioski (20.12.2026): links between the sections, honest about too little data ---------- */
+  const s1 = v => Math.abs(v).toFixed(1).replace(".", ",");
+  function insightsPanel(D) {
+    const u = D.units.u(), I = ST.insights(D), out = [];
+    for (const x of I) {
+      let head = "", meta = "";
+      if (x.id === "sleep") {
+        head = `<h3>Sen a tempo</h3>`;
+        if (!x.ok) meta = x.why === "nosleep" ? `<p class="meta">Brak wpisanych nocy w Sen.</p>`
+          : `<p class="meta">Za mało danych — treningi po krótkiej nocy: ${x.nShort}, po wystarczającej: ${x.nOk} (potrzeba co najmniej ${x.min} z każdej strony).</p>`;
+        else {
+          const d = D.units.pace(x.paceShort) - D.units.pace(x.paceOk);
+          meta = `<p>${Math.abs(d) < 0.5 ? `Po krótkiej nocy płyniesz w tym samym tempie (różnica poniżej 0,5 s na 100 ${u}).` : d > 0 ? `Po krótkiej nocy płyniesz wolniej: o ${s1(d)} s na 100 ${u}.` : `Po krótkiej nocy płyniesz szybciej: o ${s1(d)} s na 100 ${u}.`}</p>
+            <p class="meta">Krótka noc (mniej niż ${x.goalH - 1} h): tempo ${fmtPace(D.units.pace(x.paceShort))}, treningi: ${x.nShort}. Wystarczająca (co najmniej ${String(x.goalH - 0.5).replace(".", ",")} h): tempo ${fmtPace(D.units.pace(x.paceOk))}, treningi: ${x.nOk}.</p>`;
+        }
+      } else if (x.id === "evening") {
+        head = `<h3>Wieczorny trening a sprawdziany</h3>`;
+        if (!x.ok) meta = `<p class="meta">${x.why === "nogrades" ? "Brak ocen ze sprawdzianów, kartkówek i prac klasowych w Szkole." : x.why === "notrain" ? "Brak treningów." : `Za mało danych — oceny po wieczornym treningu: ${x.nAfter}, bez niego: ${x.nOther} (potrzeba co najmniej ${x.min} z każdej strony).`}</p>`;
+        else meta = `<p>${Math.abs(x.d) < 2 ? "Wieczorny trening dzień wcześniej nie zmienia wyników sprawdzianów (różnica poniżej 2 pkt proc.)." : x.d > 0 ? `Dzień po wieczornym treningu piszesz sprawdziany lepiej: o ${s1(x.d)} pkt proc.` : `Dzień po wieczornym treningu piszesz sprawdziany gorzej: o ${s1(x.d)} pkt proc.`}</p>
+            <p class="meta">Po wieczornym treningu (od 17:00): średnio ${s1(x.avgAfter)}%, ocen: ${x.nAfter}. Bez niego: średnio ${s1(x.avgOther)}%, ocen: ${x.nOther}.</p>`;
+      } else if (x.id === "feel") {
+        head = `<h3>Samopoczucie po treningu a tempo</h3>`;
+        if (x.why === "nosurvey") meta = `<p class="meta">Brak ankiet z zegarka w plikach FIT. Wczytaj te same pliki FIT jeszcze raz — samopoczucie i odczuwalny wysiłek dopiszą się do treningów.</p>`;
+        else {
+          meta = x.ok ? `<p>${Math.abs(D.units.pace(x.paceStrong) - D.units.pace(x.paceRest)) < 0.5 ? `Samopoczucie po treningu nie zmienia tempa (różnica poniżej 0,5 s na 100 ${u}).` : x.d < 0 ? `Gdy zaznaczasz „mocno” albo „bardzo mocno”, płyniesz szybciej: o ${s1(D.units.pace(x.paceRest) - D.units.pace(x.paceStrong))} s na 100 ${u}.` : `Gdy zaznaczasz „mocno” albo „bardzo mocno”, płyniesz wolniej: o ${s1(D.units.pace(x.paceStrong) - D.units.pace(x.paceRest))} s na 100 ${u}.`}</p>`
+            : `<p class="meta">Za mało ankiet — „mocno” lub „bardzo mocno”: ${x.nStrong}, pozostałe: ${x.nRest} (potrzeba co najmniej ${x.min} z każdej strony).</p>`;
+          meta += `<ul class="an-feel">${x.levels.map(v => `<li><span>${esc(v.name)}</span><b>${fmtPace(D.units.pace(v.pace))}</b><small>treningi: ${v.n}</small></li>`).join("")}</ul>`
+            + (x.rpeAvg != null ? `<p class="meta">Odczuwalny wysiłek (RPE): średnio ${s1(x.rpeAvg)} na 10, ankiety: ${x.nRpe}.</p>` : "");
+        }
+      }
+      out.push(`<div class="an-ins${x.ok ? "" : " few"}">${head}${meta}</div>`);
+    }
+    return `<section class="panel an-insights"><h2>Wnioski</h2>${out.join("")}
+      <p class="meta">To zależności w twoich danych, a nie dowód przyczyny. Tempo na 100 ${u} z całego treningu; im więcej treningów, nocy i ocen, tym pewniej.</p></section>`;
+  }
+  // World Aquatics points over time (20.12.2026): the best points of each stroke after every record, drawn as steps
+  function pointsChart(D) {
+    const by = ST.pointsSeries(D.recs), strokes = Object.keys(by).filter(k => by[k].length);
+    if (!strokes.length) return "";
+    const all = strokes.flatMap(k => by[k]), t0 = Math.min(...all.map(x => x.date)), t1 = Math.max(Date.parse(D.today + "T12:00:00"), ...all.map(x => x.date));
+    const lo = Math.max(0, Math.floor((Math.min(...all.map(x => x.pts)) - 20) / 50) * 50), hi = Math.ceil((Math.max(...all.map(x => x.pts)) + 20) / 50) * 50;
+    const W = 320, H = 130, X = t => 30 + (t1 > t0 ? (t - t0) / (t1 - t0) : 1) * (W - 36), Y = v => 8 + (1 - (v - lo) / (hi - lo || 1)) * (H - 26);
+    const line = k => { const L = by[k]; let d = `M${X(L[0].date).toFixed(1)},${Y(L[0].pts).toFixed(1)}`;
+      for (let i = 1; i < L.length; i++) d += `H${X(L[i].date).toFixed(1)}V${Y(L[i].pts).toFixed(1)}`;
+      return d + `H${X(t1).toFixed(1)}`; };
+    const fmtD = t => dayFmt.format(new Date(t));
+    return `<h3>Punkty w czasie</h3>
+      <svg class="an-ptsc" viewBox="0 0 ${W} ${H}" role="img" aria-label="Najlepsze punkty każdego stylu w czasie">
+        <g class="ax"><line x1="30" x2="${W - 6}" y1="${Y(lo)}" y2="${Y(lo)}"/><line x1="30" x2="${W - 6}" y1="${Y(hi)}" y2="${Y(hi)}"/></g>
+        <g class="lb" translate="no"><text x="26" y="${Y(hi) + 4}" text-anchor="end">${hi}</text><text x="26" y="${Y(lo) + 4}" text-anchor="end">${lo}</text></g>
+        ${strokes.map(k => `<path d="${line(k)}" style="stroke:var(${STROKE_VAR[k] || "--h3"})"/>${by[k].map(p => `<circle cx="${X(p.date).toFixed(1)}" cy="${Y(p.pts).toFixed(1)}" r="2.2" style="fill:var(${STROKE_VAR[k] || "--h3"})"/>`).join("")}`).join("")}
+      </svg>
+      <p class="an-ptsl"><span class="meta">${esc(fmtD(t0))} – ${esc(fmtD(t1))}</span>${strokes.map(k => `<span><i style="background:var(${STROKE_VAR[k] || "--h3"})"></i>${STROKE_NOM[k]} ${by[k][by[k].length - 1].pts}</span>`).join("")}</p>`;
+  }
+  const longDay = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", year: "numeric" });
+  function forecastLine(D, x, r) {
+    const F = ST.forecast(r, x.time, D.today);
+    if (F.kind === "done") return "";
+    const t = F.kind === "few" ? `Prognoza: za mało rekordów (jest ${F.n}, potrzeba co najmniej 3).`
+      : F.kind === "short" ? `Prognoza: rekordy są tylko z ${F.span} ${plural(F.span, "dnia", "dni", "dni")} — potrzeba co najmniej 4 tygodni poprawiania.`
+      : F.kind === "flat" ? "Prognoza: ostatnie rekordy bez wyraźnej poprawy — nie da się przewidzieć."
+      : F.kind === "far" ? "Prognoza: przy obecnym tempie poprawy ponad 2 lata."
+      : `Prognoza: około ${longDay.format(ST.parseDay(F.date))} (poprawa ${s1(F.perMonth)} s na miesiąc, z ostatnich ${F.n} rekordów).`;
+    return `<small class="an-fc${F.kind === "date" ? "" : " few"}">${t}</small>`;
   }
   function attendancePanel(D) {
     const A = D.att; if (!A) return "";
@@ -218,7 +283,7 @@
     const f = ui.goal || { stroke: "free", dist: 100, pool: 25 };
     return `<section class="panel"><h2>Cele na zawody</h2>
       ${goals.length ? `<ul class="an-goals">${goals.map(({ x, r, gap }) => `<li><div><b>${x.dist} m ${STROKE_INST[x.stroke]}</b> <span class="meta">(basen ${x.pool} m)</span> — cel <b>${fmtT(x.time)}</b>${x.by ? ` <span class="meta">do ${dayTxt(x.by)}</span>` : ""}${x.note ? ` <span class="meta">· ${esc(x.note)}</span>` : ""}
-          <small>${r ? gap <= 0 ? `<span class="d up">Osiągnięty: rekord ${fmtT(r.time)}.</span>` : `<span>Rekord ${fmtT(r.time)}</span> · <span class="d down">brakuje ${gap < 60 ? fmtT(gap) + " s" : fmtT(gap)} (${(gap / x.time * 100).toFixed(1).replace(".", ",")}%)</span>${x.pool && ST.points(x.stroke, x.dist, x.pool, x.time) != null ? ` · <span>cel = ${ST.points(x.stroke, x.dist, x.pool, x.time)} pkt</span>` : ""}` : `<span>Brak wyniku na tym dystansie.</span>`}</small></div>
+          <small>${r ? gap <= 0 ? `<span class="d up">Osiągnięty: rekord ${fmtT(r.time)}.</span>` : `<span>Rekord ${fmtT(r.time)}</span> · <span class="d down">brakuje ${gap < 60 ? fmtT(gap) + " s" : fmtT(gap)} (${(gap / x.time * 100).toFixed(1).replace(".", ",")}%)</span>${x.pool && ST.points(x.stroke, x.dist, x.pool, x.time) != null ? ` · <span>cel = ${ST.points(x.stroke, x.dist, x.pool, x.time)} pkt</span>` : ""}` : `<span>Brak wyniku na tym dystansie.</span>`}</small>${r ? forecastLine(D, x, r) : ""}</div>
           <button type="button" class="icon-btn" data-anact="delGoal" data-id="${esc(x.id)}" aria-label="Usuń cel ${x.dist} m ${STROKE_INST[x.stroke]}" ${dis}>×</button></li>`).join("")}</ul>` : `<p class="meta">Wpisz czas, który chcesz osiągnąć (albo limit na zawody) — zobaczysz, ile brakuje.</p>`}
       <form class="an-form an-goalf" data-anform="goal" novalidate>
         <label class="sc-field"><span class="k">Styl</span><select name="stroke" ${dis}>${Object.keys(GOAL_DISTS).map(s => `<option value="${s}"${f.stroke === s ? " selected" : ""}>${STROKE_NOM[s]}</option>`).join("")}</select></label>
@@ -233,6 +298,7 @@
       ${pts.length ? `<div class="tablewrap"><table class="an-pts"><thead><tr><th>Konkurencja</th><th>Rekord</th><th>Punkty</th></tr></thead><tbody>
         ${pts.map(x => `<tr><th scope="row">${x.dist} m ${STROKE_INST[x.stroke]} <small>basen ${Math.round(x.pool)} m</small></th><td class="num">${fmtT(x.time)}</td><td class="num"><b>${x.pts}</b></td></tr>`).join("")}</tbody></table></div>`
         : `<p class="meta">Brak rekordów w basenie 25 m lub 50 m, za które liczy się punkty.</p>`}
+      ${pointsChart(D)}
       <p class="meta">${esc(ST.BASE_INFO)}. Punkty = 1000 × (czas bazowy ÷ twój czas)³.</p>
     </section>`;
   }
@@ -285,7 +351,7 @@
   function fullView() {
     const D = inputs();
     if (!D.trainings.some(t => t.swim)) return `<section class="panel"><h2>Analiza</h2><p class="meta">Dodaj treningi z Garmina (lista CSV i pliki FIT) — wtedy zobaczysz ocenę, komentarze i statystyki.</p></section>`;
-    return gradePanel(D) + commentsPanel(D) + peersPanel(D) + attendancePanel(D) + zonesPanel(D) + cssPanel(D) + loadPanel(D) + techPanel(D) + setsPanel(D) + goalsPanel(D);
+    return gradePanel(D) + commentsPanel(D) + insightsPanel(D) + peersPanel(D) + attendancePanel(D) + zonesPanel(D) + cssPanel(D) + loadPanel(D) + techPanel(D) + setsPanel(D) + goalsPanel(D);
   }
   function render() { const root = $("anRoot"); if (!root || (P && P.visible && !P.visible())) return; root.innerHTML = fullView(); }
 

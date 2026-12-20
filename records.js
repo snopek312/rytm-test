@@ -216,7 +216,7 @@
     const first = doc.querySelector('#rmForm input[name="m"]'); if (first && first.focus) try { first.focus(); } catch (e) {}
     return true;
   }
-  const openAdd = (o = {}) => open({ pool: o.pool || poolChoices()[0], stroke: o.stroke || "free", dist: o.dist || 100, kind: o.kind || "zawody", date: o.date || today() });
+  const openAdd = (o = {}) => open({ pool: o.pool || poolChoices()[0], stroke: o.stroke || "free", dist: o.dist || 100, kind: o.kind || "zawody", date: o.date || today(), time: o.time, note: o.note || "" });
   function openEdit(id) { const e = entry(id); return e ? open(Object.assign({}, e)) : false; }
   // r: a watch record from the board (merge) — corrects that one watch result
   function openFix(r) {
@@ -245,6 +245,7 @@
       if (rec.fix) return `Poprawiono czas: ${label}${rec.fixTime != null ? ` zamiast ${Swim.fmtTime(rec.fixTime)}` : ""}.`;
       const r = merge(data().acts, data().bad, S)[keyOf(rec)];
       const isRec = r && r.entry === rec.id;
+      if (isRec && !old && g.RytmConfetti) g.RytmConfetti.burst();
       return `${old ? "Zapisano zmiany" : "Dodano wynik"}: ${label}${rec.kind === "zawody" ? " (zawody)" : ""}.${isRec ? " To twój rekord!" : r ? ` Rekord to nadal ${fmt(r)}.` : ""}`;
     };
     save(next, text, prev);

@@ -57,7 +57,7 @@
   function looksLikeFit(u8) { return u8.length > 12 && u8[8] === 0x2e && u8[9] === 0x46 && u8[10] === 0x49 && u8[11] === 0x54; }
 
   // One FIT file -> a pool-swim activity or null (not a pool swim).
-  // {id, start, pool, lengths:[{s,t,a,e,k,hr}], sum:{dist,timer,elapsed,avgHr,maxHr,kcal,te}, hrs:[{t,b}]}
+  // {id, start, pool, lengths:[{s,t,a,e,k,hr}], sum:{dist,timer,elapsed,avgHr,maxHr,kcal,te,feel,rpe}, hrs:[{t,b}]}
   //   s stroke, t seconds, a/e start/end (ms), k strokes in the length, hr average heart rate in the length
   function parseFit(u8) {
     const { Decoder, Stream } = g.MBVendor;
@@ -104,6 +104,9 @@
       maxHr: ses.maxHeartRate || (raw.length ? Math.max(...raw.map(r => r.b)) : null),
       kcal: ses.totalCalories || null,
       te: ses.totalTrainingEffect || null,
+      // the watch's question after the training (20.12.2026): feel 0/25/50/75/100 (very weak … very strong), RPE 10…100 (= 1…10)
+      feel: Number.isFinite(ses.workoutFeel) && ses.workoutFeel <= 100 ? ses.workoutFeel : null,
+      rpe: Number.isFinite(ses.workoutRpe) && ses.workoutRpe > 0 && ses.workoutRpe <= 100 ? ses.workoutRpe : null,
     };
     return { id: new Date(start).toISOString(), start, pool, poolSrc, lengths: list, sum, hrs: downsample(raw, 10000) };
   }

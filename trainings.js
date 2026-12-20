@@ -28,6 +28,7 @@
       swolf: withK.length ? withK.reduce((a, l) => a + l.t + l.k, 0) / withK.length : null,
       spl: withK.length ? withK.reduce((a, l) => a + l.k, 0) / withK.length : null,
       kcal: act.sum ? act.sum.kcal : null, te: act.sum ? act.sum.te : null, pool: act.pool,
+      feel: act.sum && act.sum.feel != null ? act.sum.feel : null, rpe: act.sum && act.sum.rpe != null ? act.sum.rpe : null,
     };
   }
   function weightedHr(ls) {
@@ -314,6 +315,8 @@
           ${cmp.map(c => `<tr><th scope="row">${c.label}</th><td class="num">${esc(c.fmt(c.cur))}</td><td class="num muted">${esc(c.fmt(c.prev))}</td><td>${deltaChip(c)}</td></tr>`).join("")}
         </tbody></table></div>` : ""}
       </section>`;
+    // pool physics (20.12.2026): speed, drag, power, work — from the average pace in metres
+    if (t.swim && t.pace && g.RytmPhysics) { try { html += g.RytmPhysics.block(t.pace); } catch (e) {} }
     // Pływanie → Analiza (27.10.2026): the coach's comments, zones, technique and sets of this workout
     if (coachBlock) { try { html += coachBlock(t) || ""; } catch (e) {} }
     if (t.fit) {

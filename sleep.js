@@ -58,7 +58,27 @@
     return { wake: hmOf(wake), bed: hmOf(Math.floor((wake - state.hours * 60) / 5) * 5) };
   }
 
-  const core = { HOURS, defaults, normalize, duration, bedDay, okNight, avg, lastNights, untilBed, compare, suggest, fmtDur, mins, hmOf, dayKey, parseDay, addDays };
+  // chronotype (20.12.2026), MCTQ: the middle of sleep on free days (nights before Saturday and Sunday), corrected for sleeping
+  // longer on them: MSFsc = MSF − (SDf − SDweek) / 2 when SDf > SDw. Only from the nights written down, the last `days` days;
+  // at least 3 free and 5 school nights, else {kind:"few"}. Social jet lag = |MSF − MSW|.
+  function midOf(n) { let on = mins(n.bed); const off = mins(n.wake); if (on > off) on -= 1440; let m = on + (off - on) / 2; if (m < -360) m += 1440; return m; }
+  function chronotype(state, today, days = 28) {
+    const L = lastNights(state, today, days), dow = k => parseDay(k).getDay();
+    const free = L.filter(n => dow(n.date) === 6 || dow(n.date) === 0), work = L.filter(n => dow(n.date) !== 6 && dow(n.date) !== 0);
+    if (free.length < 3 || work.length < 5) return { kind: "few", free: free.length, work: work.length };
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    const msf = mean(free.map(midOf)), msw = mean(work.map(midOf)), sdf = mean(free.map(duration)), sdw = mean(work.map(duration)), sdweek = (5 * sdw + 2 * sdf) / 7;
+    const msfsc = sdf > sdw ? msf - (sdf - sdweek) / 2 : msf;
+    const type = msfsc < 210 ? "lark" : msfsc > 330 ? "owl" : "mid";
+    return { kind: "ok", free: free.length, work: work.length, msf: Math.round(msf), msw: Math.round(msw), msfsc: Math.round(msfsc), sjl: Math.round(Math.abs(msf - msw)), type };
+  }
+  // the sleep debt of the last 7 days against the goal: the sum of what was missing on the nights written down
+  function weekDebt(state, today) {
+    const L = lastNights(state, today, 7), goal = state.hours * 60;
+    return { nights: L.length, debt: L.reduce((a, n) => a + Math.max(0, goal - duration(n)), 0), extra: L.reduce((a, n) => a + Math.max(0, duration(n) - goal), 0) };
+  }
+  const clock = m => { const x = ((Math.round(m) % 1440) + 1440) % 1440; return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`; };
+  const core = { chronotype, weekDebt, midOf, clock, HOURS, defaults, normalize, duration, bedDay, okNight, avg, lastNights, untilBed, compare, suggest, fmtDur, mins, hmOf, dayKey, parseDay, addDays };
 
   /* ================= view ================= */
   const doc = g.document;
@@ -133,6 +153,7 @@
       <section class="panel"><h2>Ostatnie 14 nocy</h2>${S.nights.length ? chart(T) : `<p class="meta">Zapisuj rano, o której poszedłeś spać i wstałeś — tu zobaczysz wykres.</p>`}</section>
       <section class="panel"><h2>Porównanie</h2>${cmpHtml || `<p class="meta">Po kilku zapisanych nocach zobaczysz tu, ile śpisz po wieczornym treningu, a ile bez niego, i ile przed szkołą, a ile w weekend.</p>`}
         <p class="note">Wieczorny trening = rozpoczęty po 16:00 (z twoich treningów z zegarka).</p></section>
+      ${chronoPanel(T)}
       <section class="panel"><h2>Cel</h2>
         <div class="sc-field"><span class="k">Ile chcesz spać</span><div class="lf-chips" role="group" aria-label="Ile godzin snu">${HOURS.map(h => `<button type="button" class="chip" data-slact="hours" data-v="${h}" aria-pressed="${S.hours === h}" ${dis}>${num(h)} h</button>`).join("")}</div></div>
         <label class="sc-field"><span class="k">O której chcesz iść spać</span><input type="time" data-slbed="1" value="${esc(S.bed || "")}" ${dis}></label>
@@ -158,6 +179,19 @@
       return `<section class="panel sl-today evening">${head}<p class="meta">${what.length ? `Jutro: ${what.join(" · ")}.` : "Na jutro nic nie jest zapisane."}</p></section>`;
     }
     return "";
+  }
+  const TYPES = { lark: ["Skowronek", "Twój środek snu w wolne dni jest wcześnie — łatwiej ci wstawać rano."], mid: ["Pośredni", "Ani wyraźny skowronek, ani sowa."],
+    owl: ["Sowa", "Twój środek snu w wolne dni jest późno — wieczorem masz więcej energii, rano trudniej wstać. U nastolatków to częste."] };
+  function chronoPanel(T) {
+    const C = chronotype(S, T), D = weekDebt(S, T);
+    const debt = D.nights ? `<p class="sl-debt">Dług snu z 7 dni: <b class="${D.debt > 120 ? "bad" : ""}">${esc(fmtDur(D.debt))}</b> <span class="meta">(${nights(D.nights)}, cel ${num(S.hours)} h)</span>${D.extra ? ` <span class="meta">ponad cel: ${esc(fmtDur(D.extra))}</span>` : ""}</p>` : "";
+    if (C.kind === "few") return `<section class="panel sl-chrono"><h2>Chronotyp</h2>${debt}<p class="meta">Za mało nocy, żeby ocenić chronotyp: z ostatnich 4 tygodni są ${C.free} przed wolnym dniem i ${C.work} przed szkołą, a potrzeba co najmniej 3 i 5.</p>
+      <p class="note">Liczone metodą MCTQ ze snu, który zapisujesz sam: środek snu w wolne dni, poprawiony o odsypianie.</p></section>`;
+    const [name, txt] = TYPES[C.type];
+    return `<section class="panel sl-chrono"><h2>Chronotyp</h2>${debt}
+      <p class="sl-ct"><b>${name}</b> <span class="meta">środek snu ${esc(clock(C.msfsc))}</span></p><p class="meta">${txt}</p>
+      <ul class="sl-ctl"><li><span>Środek snu w wolne dni</span><b>${esc(clock(C.msf))}</b></li><li><span>Środek snu przed szkołą</span><b>${esc(clock(C.msw))}</b></li><li><span>Społeczny jet lag</span><b>${esc(fmtDur(C.sjl))}</b></li></ul>
+      <p class="note">Metoda MCTQ z ${C.free + C.work} zapisanych nocy z 4 tygodni (${C.free} przed wolnym, ${C.work} przed szkołą). Wolne dni to weekend. To orientacyjne — więcej nocy, pewniejszy wynik.</p></section>`;
   }
   function render() { const root = $("slRoot"); if (root) root.innerHTML = fullView(); }
 

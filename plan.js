@@ -92,7 +92,22 @@
       .map(e => { const time = HM.test(e.time || "") ? e.time : null;
         return { id: e.id, title: str(e.title, 80), date: e.date, time, end: time && HM.test(e.end || "") && e.end > time ? e.end : null, place: str(e.place, 120),
           cat: typeof e.cat === "string" && CAT_ID.test(e.cat) ? e.cat : "inne", note: str(e.note, 200), cancel: normCancel(e.cancel) }; });
-    return { v: 1, bells, lessons, events, cats: normCats(o.cats) };
+    const out = { v: 1, bells, lessons, events, cats: normCats(o.cats) };
+    // the reminder of the calendar export (.ics, 20.12.2026); kept only once chosen
+    // the dates of the school year typed in (20.12.2026); kept only once typed
+    if (o.year && typeof o.year === "object") { const y = {}; for (const k of ["start", "ferieFrom", "ferieTo", "end"]) if (DAY.test(o.year[k] || "")) y[k] = o.year[k]; if (y.ferieFrom && y.ferieTo && y.ferieTo < y.ferieFrom) delete y.ferieTo; out.year = y; }
+    if (o.ics && typeof o.ics === "object") out.ics = { alarm: ["day", "hour", "none"].includes(o.ics.alarm) ? o.ics.alarm : "day", at: HM.test(o.ics.at || "") ? o.ics.at : "18:00" };
+    return out;
+  }
+  // what goes to the calendar file: tests not written yet, events and competitions from day `from` on (each with a stable uid)
+  function icsItems(state, src, from) {
+    const s = src || {}, sc = s.school, out = [];
+    const subj = id => (((sc && sc.subjects) || []).find(x => x.id === id) || { name: "?" }).name, kind = id => ((s.schoolCats || []).find(c => c.id === id) || { name: "Test" }).name.toLowerCase();
+    for (const t of (sc && sc.tests) || []) if (t.date >= from && !t.gid) out.push({ uid: `rytm-test-${t.id}@rytm`, title: `${subj(t.sid)}${t.retake ? " (poprawa)" : ""} — ${kind(t.cat)}`, date: t.date, note: t.topic || "" });
+    for (const e of state.events) if (e.date >= from) out.push({ uid: `rytm-ev-${e.id}@rytm`, title: e.title, date: e.date, time: e.time, end: e.end, place: e.place, note: e.note });
+    for (const m of s.meets || []) if (m.date >= from) out.push({ uid: `rytm-meet-${m.id}@rytm`, title: `Zawody: ${m.name}`, date: m.date, time: (m.starts || []).map(x => x.at).filter(Boolean).sort()[0] || null,
+      note: (m.starts || []).map(x => `${x.dist} m ${({ free: "kraulem", back: "grzbietem", breast: "żabką", fly: "motylkiem", im: "zmiennym" })[x.stroke] || ""}${x.at ? " " + x.at : ""}`).join(", ") });
+    return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
   const NO_CAT = { id: "", name: "Bez kategorii", color: "muted", legend: false, builtin: false, missing: true };
   const catOf = (state, id) => state.cats.find(c => c.id === id) || NO_CAT;
@@ -105,6 +120,46 @@
     const off = cancelledOn(state, k);
     return (state.lessons[isoDow(k)] || []).map(l => { const b = state.bells.find(x => x.n === l.n), o = { n: l.n, subject: l.subject, room: l.room, from: b.from, to: b.to };
       if (off.has(l.n)) { o.cancelled = true; o.why = off.get(l.n); } return o; });
+  }
+  // Countdowns (20.12.2026). The year 2026/27 in warmińsko-mazurskie (MEN): classes from 1.09.2026 to 25.06.2027, winter break
+  // 15–28.02.2027. Other years: 1 September (a weekend → the Monday after) to the Friday between 20 and 26 June; the winter break
+  // only when typed in (it differs by region and year). Everything can be changed in "Daty roku szkolnego".
+  const KNOWN_YEARS = { 2026: { start: "2026-09-01", ferieFrom: "2027-02-15", ferieTo: "2027-02-28", end: "2027-06-25" } };
+  function yearOf(k) { const [y, m] = k.split("-").map(Number); return m >= 8 ? y : y - 1; }   // from August: the coming year
+  function defaultYear(y0) {
+    if (KNOWN_YEARS[y0]) return Object.assign({}, KNOWN_YEARS[y0]);
+    let st = `${y0}-09-01`; while ([5, 6, 7].includes(isoDow(st))) st = addDays(st, 1);
+    let en = `${y0 + 1}-06-20`; while (isoDow(en) !== 5) en = addDays(en, 1);
+    return { start: st, end: en };
+  }
+  // the dates in force on day T: typed in (when they are about this year) over the defaults
+  function yearDates(state, T) {
+    const y0 = yearOf(T), D = defaultYear(y0), typed = state.year || {};
+    const mine = typed.start ? yearOf(typed.start) === y0 : typed.end ? yearOf(addDays(typed.end, -30)) === y0 : false;
+    return Object.assign(D, mine ? typed : {}, { y0, typed: mine });
+  }
+  // -> {rows:[{id, label, from, to, days, during}], progress:{pct, done, total}|null}
+  function countdowns(state, T, o = {}) {
+    const Y = yearDates(state, T), rows = [];
+    const add = (id, label, from, to) => { if (!from) return; const end = to || from; if (end < T) return; rows.push({ id, label, from, to: to || null, days: daysBetween(T, from), during: from <= T && !!to && T <= to, left: to ? daysBetween(T, to) : null }); };
+    add("ferie", "Ferie zimowe", Y.ferieFrom, Y.ferieTo);
+    if (o.semEnd) { const sem = `${Y.y0 + 1}-${o.semEnd}`; if (sem >= Y.start) add("sem", "Koniec semestru", sem); }
+    if (Y.end) add("wakacje", "Wakacje", addDays(Y.end, 1));
+    const comp = (o.meets || []).filter(m => m.date >= T).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
+    const att = Object.keys(o.cancelled || {}).filter(k => o.cancelled[k] === "Zawody" && k >= T).sort()[0];
+    if (comp && (!att || comp.date <= att)) add("zawody", `Zawody: ${comp.name}`, comp.date); else if (att) add("zawody", "Zawody", att);
+    rows.sort((a, b) => a.days - b.days);
+    const total = daysBetween(Y.start, Y.end), done = Math.max(0, Math.min(total, daysBetween(Y.start, T)));
+    return { rows, progress: T >= Y.start && T <= Y.end && total > 0 ? { pct: Math.round(done / total * 100), done, total } : null, year: Y };
+  }
+  // Dziś as a timeline (20.12.2026): the lessons and the events with an hour in the order of the day, where the "teraz" line goes
+  // (after every row that has started), and the things without an hour (tests, birthdays…) apart. -> {allDay, rows, nowAt}
+  function dayTimeline(lessons, items, hmNow) {
+    const rows = (lessons || []).map(l => ({ kind: "lesson", from: l.from, to: l.to, l }))
+      .concat((items || []).filter(i => i.time).map(i => ({ kind: "item", from: i.time, to: i.end || null, i })))
+      .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : a.kind === "lesson" ? -1 : 1));
+    const nowAt = hmNow == null ? -1 : rows.filter(r => r.from <= hmNow).length;
+    return { allDay: (items || []).filter(i => !i.time), rows, nowAt };
   }
   // the lesson going on at hh:mm, and the next one (cancelled lessons are skipped)
   function nowLesson(list, hm) { const on = list.filter(l => !l.cancelled); return { current: on.find(l => l.from <= hm && hm < l.to) || null, next: on.find(l => l.from > hm) || null }; }
@@ -186,7 +241,7 @@
     return n === 0 ? "Dziś" : n === 1 ? "Jutro" : `${WEEKDAYS[d.getDay()]} (${pad(d.getDate())}.${pad(d.getMonth() + 1)})`;
   }
 
-  const core = { dayLabel, normCancel, cancelledOn, COLORS, BUILTIN, DEFAULT_CATS, TEST_KINDS, BELLS, EXTRA_SUBJECTS, defaults, normalize, catOf, timeText, mapUrl, lessonsOn, nowLesson, agenda, monthGrid, codeOf, parseCode, applyCode, isoDow, dayKey, parseDay, addDays, daysBetween };
+  const core = { KNOWN_YEARS, yearOf, defaultYear, yearDates, countdowns, dayTimeline, icsItems, dayLabel, normCancel, cancelledOn, COLORS, BUILTIN, DEFAULT_CATS, TEST_KINDS, BELLS, EXTRA_SUBJECTS, defaults, normalize, catOf, timeText, mapUrl, lessonsOn, nowLesson, agenda, monthGrid, codeOf, parseCode, applyCode, isoDow, dayKey, parseDay, addDays, daysBetween };
 
   /* ================= view ================= */
   const doc = g.document;
@@ -252,6 +307,61 @@
       <p class="meta">${on.length ? `${on.length} ${plural(on.length, "lekcja", "lekcje", "lekcji")}, ${esc(on[0].from)}–${esc(on[on.length - 1].to)}` : "Wszystkie lekcje odwołane"}${off ? ` · odwołane: ${off}` : ""}</p>`;
   }
 
+  // the timeline of today; tick() redraws only it (and the "Teraz" line) every minute, so nothing typed elsewhere is lost
+  function nowLine(list, t) {
+    const nl = nowLesson(list, t);
+    return nl.current || nl.next ? `${nl.current ? `Teraz: <b>${esc(nl.current.subject)}</b> do ${esc(nl.current.to)}${nl.next ? ` · potem ${esc(nl.next.subject)} (${esc(nl.next.from)})` : " · ostatnia lekcja"}` : `Następna lekcja: <b>${esc(nl.next.subject)}</b> o ${esc(nl.next.from)}`}` : "";
+  }
+  function timelineRows(T, items) {
+    const list = lessonsOn(S, T), t = hm(), TL = dayTimeline(list, items, t), nl = nowLesson(list, t);
+    const row = r => {
+      const past = r.to ? r.to <= t : r.from < t;
+      if (r.kind === "lesson") { const l = r.l;
+        return `<li class="pl-tl-l${past ? " past" : ""}${nl.current && nl.current.n === l.n ? " now" : ""}${l.cancelled ? " cancelled" : ""}"${l.cancelled ? ` title="${esc("odwołana: " + l.why)}"` : ""}><span class="pl-t">${esc(l.from)}</span><span class="pl-n">${l.n}.</span><span>${l.cancelled ? `<s>${esc(l.subject)}</s> <small class="pl-off">odwołana</small>` : esc(l.subject)}</span><span class="meta">${l.room && !l.cancelled ? "s. " + esc(l.room) : ""}</span></li>`; }
+      return `<li class="pl-tl-ev${past ? " past" : ""}"><span class="pl-t">${esc(r.from)}${r.to && r.to !== r.from ? `<small>${esc(r.to)}</small>` : ""}</span><ul class="pl-items">${item(r.i)}</ul></li>`;
+    };
+    const out = TL.rows.map(row);
+    // the line only during the day of the timeline: from an hour before the first row to the end of the last one
+    const mn = x => +x.slice(0, 2) * 60 + +x.slice(3, 5);
+    if (TL.rows.length && mn(t) >= mn(TL.rows[0].from) - 60 && mn(t) <= Math.max(...TL.rows.map(r => mn(r.to || r.from))))
+      out.splice(TL.nowAt, 0, `<li class="pl-tl-now" aria-label="teraz ${esc(t)}"><span class="pl-t">${esc(t)}</span><span class="pl-tl-line" aria-hidden="true"></span></li>`);
+    return { html: out.join(""), TL, list };
+  }
+  function timelineBlock(T, items) {
+    const R = timelineRows(T, items), list = R.list;
+    if (!R.TL.rows.length) return `${lessonsBlock(T, true)}<h3>Dziś</h3>${items.length ? `<ul class="pl-items">${items.map(item).join("")}</ul>` : `<p class="meta">Nic więcej na dziś.</p>`}`;
+    const on = list.filter(l => !l.cancelled), off = list.length - on.length, nw = nowLine(list, hm());
+    return `<p class="pl-now"${nw ? "" : " hidden"}>${nw}</p>
+      ${R.TL.allDay.length ? `<ul class="pl-items pl-allday">${R.TL.allDay.map(item).join("")}</ul>` : ""}
+      ${list.length ? "" : isoDow(T) <= 5 ? `<p class="meta">Brak planu lekcji na ten dzień. <button type="button" class="btn link" data-plact="tab" data-v="lekcje">Ułóż plan lekcji</button></p>` : ""}
+      <ol class="pl-lessons pl-tl" id="plTl">${R.html}</ol>
+      ${list.length ? `<p class="meta">${on.length ? `${on.length} ${plural(on.length, "lekcja", "lekcje", "lekcji")}, ${esc(on[0].from)}–${esc(on[on.length - 1].to)}` : "Wszystkie lekcje odwołane"}${off ? ` · odwołane: ${off}` : ""}</p>` : ""}`;
+  }
+  function tick() {
+    const ol = $("plTl"); if (!ol || ui.tab !== "dzis") return;
+    const T = today(), R = timelineRows(T, agenda(S, src(), T)); ol.innerHTML = R.html;
+    const p = ol.parentNode.querySelector(".pl-now"); if (p) { const nw = nowLine(R.list, hm()); p.innerHTML = nw; p.hidden = !nw; }
+  }
+  function countPanel(T, s) {
+    const C = countdowns(S, T, { semEnd: s.school && s.school.settings ? s.school.settings.semEnd : null, meets: s.meets, cancelled: s.attendance && s.attendance.cancelled }), Y = C.year;
+    const dd = k => { const d = parseDay(k); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`; }, dis = canWrite() ? "" : "disabled";
+    const line = r => `<li class="pl-cd${r.during ? " on" : ""}"><span>${esc(r.label)}</span><b>${r.during ? `trwają, jeszcze ${r.left} ${plural(r.left, "dzień", "dni", "dni")}` : r.days === 0 ? "dziś" : r.days === 1 ? "jutro" : `za ${r.days} dni`}</b><small class="meta">${r.during ? `do ${dd(r.to)}` : dd(r.from)}</small></li>`;
+    return `<section class="panel pl-count"><h2>Odliczanie</h2>
+        ${C.rows.length ? `<ul class="pl-cds">${C.rows.map(line).join("")}</ul>` : `<p class="meta">Nic do odliczania.</p>`}
+        ${Y.ferieFrom ? "" : `<p class="meta">Wpisz termin ferii zimowych w „Daty roku szkolnego”.</p>`}
+        ${C.progress ? `<div class="pl-yr"><div class="pl-yrbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${C.progress.pct}" aria-label="Rok szkolny"><i style="width:${C.progress.pct}%"></i></div>
+          <p class="meta">Rok szkolny: ${C.progress.pct}% · minęło ${C.progress.done} z ${C.progress.total} dni</p></div>` : ""}
+        <details class="pl-yrset"${ui.yr ? " open" : ""}><summary>Daty roku szkolnego</summary>
+          <form class="pl-yrform" data-plform="year" novalidate><div class="lf-2col">
+            <label class="sc-field"><span class="k">Początek roku</span><input type="date" name="start" value="${esc(Y.start || "")}" ${dis}></label>
+            <label class="sc-field"><span class="k">Koniec zajęć</span><input type="date" name="end" value="${esc(Y.end || "")}" ${dis}></label>
+            <label class="sc-field"><span class="k">Ferie od</span><input type="date" name="ferieFrom" value="${esc(Y.ferieFrom || "")}" ${dis}></label>
+            <label class="sc-field"><span class="k">Ferie do</span><input type="date" name="ferieTo" value="${esc(Y.ferieTo || "")}" ${dis}></label></div>
+            <p class="hint">Domyślnie terminy MEN dla województwa warmińsko-mazurskiego. Koniec semestru ustawisz w Szkoła → Analiza.</p>
+            <p class="sc-err" role="alert">${esc(ui.yrErr || "")}</p>
+            <div class="actions"><button type="submit" class="btn" ${dis}>Zapisz daty</button></div></form></details>
+      </section>`;
+  }
   function todayView() {
     const T = today(), s = src(), items = agenda(S, s, T);
     const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
@@ -271,9 +381,7 @@
     return `<section class="panel pl-today">
         <h2>${esc(cap(fmtDay.format(parseDay(T))))}</h2>
         ${chips ? `<div class="lf-chips">${chips}</div>` : ""}
-        ${lessonsBlock(T, true)}
-        <h3>Dziś</h3>
-        ${items.length ? `<ul class="pl-items">${items.map(item).join("")}</ul>` : `<p class="meta">Nic więcej na dziś.</p>`}
+        ${timelineBlock(T, items)}
         ${addButtons(T, s, "Wydarzenie")}
       </section>
       ${widgets.join("")}
@@ -282,7 +390,8 @@
         ${days.length ? days.map(d => `<div class="pl-day"><p class="pl-dh">${esc(dayLabel(T, d.k))}${daysBetween(T, d.k) > 1 ? ` <span class="meta">· ${esc(when(daysBetween(T, d.k)))}</span>` : ""}</p><ul class="pl-items">${d.it.map(item).join("")}</ul></div>`).join("")
           : `<p class="meta">W tym tygodniu nie ma testów, zawodów, kroków celów ani wydarzeń.</p>`}
         ${later.length ? `<div class="pl-day pl-later"><p class="pl-dh">Później <span class="meta">· ${later.length} ${plural(later.length, "test", "testy", "testów")}</span></p><ul class="pl-items">${later.map(item).join("")}</ul></div>` : ""}
-      </section>`;
+      </section>
+      ${countPanel(T, s)}`;
   }
 
   function legend() {
@@ -306,7 +415,20 @@
         ${lessonsBlock(sel, sel === T)}
         ${items.length ? `<ul class="pl-items">${items.map(item).join("")}</ul>` : `<p class="meta">Nic nie jest zaplanowane.</p>`}
         ${addButtons(sel, s, "Wydarzenie w tym dniu")}
-      </section>`;
+      </section>
+      ${icsBlock()}`;
+  }
+  // export to the phone's calendar (.ics): tests, events and competitions from today on, with a reminder
+  function icsBlock() {
+    const I = g.RytmIcs; if (!I) return "";
+    const p = I.normPrefs(S.ics), n = icsItems(S, src(), today()).length, dis = canWrite() ? "" : "disabled";
+    return `<details class="panel pl-ics"${ui.ics ? " open" : ""}><summary><h2>Eksport do kalendarza</h2></summary>
+        <p class="hint">Plik .ics z testami, wydarzeniami i zawodami od dziś (${n} ${plural(n, "pozycja", "pozycje", "pozycji")}). Otwórz go na telefonie, a trafią do kalendarza. Ponowny eksport zaktualizuje te same wpisy.</p>
+        <div class="lf-2col"><label class="sc-field"><span class="k">Przypomnienie</span><select data-plics="alarm" ${dis}>
+          <option value="day"${p.alarm === "day" ? " selected" : ""}>Dzień wcześniej</option><option value="hour"${p.alarm === "hour" ? " selected" : ""}>Godzinę przed (gdy jest godzina)</option><option value="none"${p.alarm === "none" ? " selected" : ""}>Bez przypomnienia</option></select></label>
+          ${p.alarm !== "none" ? `<label class="sc-field"><span class="k">${p.alarm === "hour" ? "Bez godziny: dzień wcześniej o" : "O godzinie"}</span><input type="time" data-plics="at" value="${esc(p.at)}" ${dis}></label>` : ""}</div>
+        <div class="actions"><button type="button" class="btn primary" data-plact="icsSave" ${n ? "" : "disabled"}>Zapisz plik .ics</button></div>
+      </details>`;
   }
 
   function codeBlock(dis) {
@@ -536,6 +658,14 @@
     else if (a === "tab") showTab(b.dataset.v);
     else if (a === "month") { ui.m += +b.dataset.v; if (ui.m < 0) { ui.m = 11; ui.y--; } if (ui.m > 11) { ui.m = 0; ui.y++; } render(); }
     else if (a === "sel") { ui.sel = b.dataset.v; const d = parseDay(ui.sel); if (d.getMonth() !== ui.m) { ui.y = d.getFullYear(); ui.m = d.getMonth(); } render(); }
+    else if (a === "icsSave") {
+      const I = g.RytmIcs; if (!I || !P || !P.saveFile) return;
+      const T = today(), out = I.build(icsItems(S, src(), T), S.ics, now());
+      Promise.resolve(P.saveFile(`rytm-kalendarz-${T}.ics`, out.text, "text/calendar")).then(r => {
+        if (r && r.ok) say().info(r.unsure ? `Zapisuję plik z ${out.count} ${plural(out.count, "pozycją", "pozycjami", "pozycjami")}. Jeśli się nie pojawił, spróbuj jeszcze raz.` : `Zapisano plik kalendarza: ${out.count} ${plural(out.count, "pozycja", "pozycje", "pozycji")}.`);
+        else if (!(r && r.declined)) say().error("Nie udało się zapisać pliku kalendarza", ["Spróbuj jeszcze raz."]);
+      });
+    }
     else if (a === "dow") { ui.dow = +b.dataset.v; ui.copy = false; render(); }
     else if (a === "copyDay") { ui.copy = !ui.copy; render(); }
     else if (a === "copyTo") {
@@ -568,6 +698,13 @@
   }
   function onChange(e) {
     const el = e.target; if (!canWrite()) return;
+    if (el.dataset.plics) {
+      const next = exportState(), p = Object.assign({ alarm: "day", at: "18:00" }, next.ics || {});
+      if (el.dataset.plics === "at" && !HM.test(el.value)) { render(); return; }
+      p[el.dataset.plics] = el.value; next.ics = p; ui.ics = true;
+      save(next, "Zapisano ustawienie przypomnienia.");
+      return;
+    }
     if (el.dataset.plles != null || el.dataset.plroom != null) {
       const n = +(el.dataset.plles != null ? el.dataset.plles : el.dataset.plroom), next = exportState();
       const list = (next.lessons[ui.dow] || []).filter(x => x.n !== n), cur = (S.lessons[ui.dow] || []).find(x => x.n === n) || { subject: "", room: "" };
@@ -583,16 +720,28 @@
       save(next, null, null, true);
     }
   }
+  // the dates of the school year (Odliczanie on Dziś)
+  function onSubmit(e) {
+    const f = e.target.closest('[data-plform="year"]'); if (!f) return;
+    e.preventDefault(); if (!canWrite()) return;
+    const v = n => f.querySelector(`[name="${n}"]`).value, y = { start: v("start"), end: v("end"), ferieFrom: v("ferieFrom"), ferieTo: v("ferieTo") };
+    const err = m => { ui.yrErr = m; ui.yr = true; render(); };
+    if (!DAY.test(y.start) || !DAY.test(y.end) || y.end <= y.start) return err("Początek i koniec roku: koniec musi być po początku.");
+    if (!!y.ferieFrom !== !!y.ferieTo || (y.ferieFrom && (y.ferieTo < y.ferieFrom || y.ferieFrom < y.start || y.ferieTo > y.end))) return err("Ferie: podaj oba dni, w środku roku szkolnego.");
+    const prev = exportState(), next = exportState(); next.year = {}; for (const k of Object.keys(y)) if (y[k]) next.year[k] = y[k];
+    ui.yrErr = ""; ui.yr = false;
+    save(next, "Zapisano daty roku szkolnego.", prev);
+  }
   function showTab(t) { ui.tab = ["dzis", "kalendarz", "lekcje"].includes(t) ? t : "dzis"; ui.copy = false; render(); }
   function mount() {
-    const root = $("plRoot"); if (root) { root.addEventListener("click", onClick); root.addEventListener("change", onChange); }
+    const root = $("plRoot"); if (root) { root.addEventListener("click", onClick); root.addEventListener("change", onChange); root.addEventListener("submit", onSubmit); root.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("pl-yrset")) ui.yr = e.target.open; }, true); }
     for (const t of ["dzis", "kalendarz", "lekcje"]) { const b = $("plt-" + t); if (b) b.addEventListener("click", () => showTab(t)); }
     const sh = $("plSheet"); if (sh) { sh.addEventListener("click", onSheetClick); sh.addEventListener("submit", e => { e.preventDefault(); submitSheet(); }); sh.addEventListener("input", onSheetInput); }
     doc.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) closeSheet(); });
   }
   function setClock(fn) { now = fn || (() => new Date()); ui.y = null; ui.sel = null; }
 
-  const api = Object.assign({}, core, { attach, render, mount, exportState, setClock, showTab, ui, canWrite });
+  const api = Object.assign({}, core, { tick, attach, render, mount, exportState, setClock, showTab, ui, canWrite });
   Object.defineProperty(api, "state", { get: exportState, enumerable: true });
   g.RytmPlan = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

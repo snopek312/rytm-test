@@ -193,9 +193,16 @@
   }
   const settled = e => { const r = Promise.reject(e); r.catch(() => {}); return r; };
   // returns {ok, saved}: ok=false when the change was refused (writing is off) — the screen goes back to the stored data
+  // confetti (20.12.2026) when the last habit of today gets done — only after the store confirmed it
+  let allToday = null;
+  const isAllToday = () => { try { const s = daySummary(S, todayKey()); return s.total > 0 && s.done === s.total; } catch (e) { return false; } };
   function saveLocal() {
     if (!persist) return { ok: true, saved: Promise.resolve() };
-    try { return { ok: true, saved: persist.save(S) }; }
+    try {
+      const r = { ok: true, saved: persist.save(S) }, was = allToday == null ? true : allToday; allToday = isAllToday();
+      if (!was && allToday && g.RytmConfetti && persist.whenSaved) persist.whenSaved(r, () => g.RytmConfetti.burst());
+      return r;
+    }
     catch (e) { S = loadLocal() || defaults(); setTimeout(() => render(), 0); return { ok: false, saved: settled(e) }; }
   }
   const clone = v => JSON.parse(JSON.stringify(v));
@@ -398,6 +405,7 @@
   }
 
   function render() {
+    if (allToday === null && S) allToday = isAllToday();
     const root = $("habitsRoot"); if (!root) return;
     const today = todayKey();
     if (selDay > today) selDay = today;
