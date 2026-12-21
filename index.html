@@ -1371,12 +1371,23 @@ button.pl-item{cursor:pointer}
 .pk-hist li{display:grid;grid-template-columns:3.2em 1fr auto auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .vt-card{padding-top:10px}
 .vt-pct{margin:0 0 6px}.vt-pct b{font-family:var(--f-display);font-size:2rem;color:var(--pas)}
-.vt-map{display:block;width:100%;height:auto;touch-action:manipulation}
-.vt-s{fill:var(--ring-track);stroke:var(--surface);stroke-width:.6;cursor:pointer}
+.vt-wrap{position:relative;border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--bg) 70%,var(--surface))}
+.vt-map{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.vt-s{fill:color-mix(in srgb,var(--muted) 28%,transparent);stroke:var(--surface);stroke-width:.6px;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .2s}
+.vt-s.t{fill:color-mix(in srgb,var(--muted) 16%,transparent)}
 .vt-s.on{fill:var(--pas)}
-.vt-ctx{fill:none;stroke:var(--line);stroke-width:.5}
-.vt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.vt-chip{font-size:.78rem;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--pas) 22%,transparent)}
+.vt-map.zoomed > .vt-s{opacity:.45;pointer-events:none}
+.vt-map.zoomed > .vt-s.reg{opacity:0}
+.vt-sub .vt-s{stroke:var(--bg);stroke-width:.8px}
+.vt-zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+.vt-zoom .icon-btn{width:34px;height:34px;font-size:1.1rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;color:var(--fg)}
+.vt-bar{display:flex;align-items:center;gap:12px;margin:0 0 6px}.vt-bar .vt-pct{margin:0}
+.vt-st{list-style:none;margin:0 0 8px;padding:0}
+.vt-st li{display:grid;grid-template-columns:1fr auto 3.2em;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);position:relative}
+.vt-st li i{grid-column:1/-1;height:4px;border-radius:3px;background:linear-gradient(90deg,var(--pas) var(--p),var(--ring-track) var(--p))}
+.vt-st small{color:var(--muted);text-align:right}
+.vt-st .btn.link{justify-self:start;padding:0}
+.vt-lh{column-span:all;font-weight:700;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;margin-top:8px}
 .vt-list ul{list-style:none;margin:6px 0 0;padding:0;columns:2;column-gap:12px}
 .vt-list li{break-inside:avoid;padding:3px 0;font-size:.9rem}
 .vt-src{text-align:center}

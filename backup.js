@@ -53,7 +53,7 @@
       birthdays: ((data.birthdays && data.birthdays.people) || []).length,
       meetStarts: ((data.meets && data.meets.meets) || []).reduce((a, m) => a + ((m && m.starts) || []).length, 0),
       pianoSessions: ((data.piano && data.piano.sessions) || []).length,
-      visitedPlaces: ["eu", "pl", "us"].reduce((a, k) => a + ((data.visited && Array.isArray(data.visited[k])) ? data.visited[k].length : 0), 0),
+      visitedPlaces: ["world", "pl", "us"].reduce((a, k) => a + ((data.visited && Array.isArray(data.visited[k])) ? data.visited[k].length : 0), 0),
       swimTests: ((data.swim && data.swim.css) || []).length + ((data.swim && data.swim.goals) || []).length,
       goals: ((data.goals && data.goals.goals) || []).length,
       portfolio: ((data.portfolio && data.portfolio.activities) || []).length + ((data.portfolio && data.portfolio.awards) || []).length,
@@ -188,7 +188,7 @@
       && v.css.every(x => isObj(x) && typeof x.id === "string" && typeof x.t400 === "number" && typeof x.t200 === "number") && v.goals.every(x => isObj(x) && typeof x.id === "string" && typeof x.time === "number"));
     part("meets", "dzień zawodów", v => Array.isArray(v.meets) && v.meets.every(x => isObj(x) && typeof x.id === "string" && typeof x.date === "string" && Array.isArray(x.starts)));
     part("piano", "pianino", v => Array.isArray(v.sessions) && v.sessions.every(x => isObj(x) && typeof x.id === "string" && typeof x.date === "string"));
-    part("visited", "byłem tu", v => ["eu", "pl", "us"].every(k => v[k] === undefined || (Array.isArray(v[k]) && v[k].every(x => typeof x === "string"))));
+    part("visited", "byłem tu", v => ["world", "eu", "pl", "us"].every(k => v[k] === undefined || (Array.isArray(v[k]) && v[k].every(x => typeof x === "string"))));
     part("prefs", "ustawienia", v => (v.lang === undefined || typeof v.lang === "string") && (v.tz === undefined || typeof v.tz === "string") && (v.units === undefined || typeof v.units === "string"));
     part("study", "nauka", v => Array.isArray(v.subjects) && Array.isArray(v.tests) && (v.current === undefined || (isObj(v.current) && (v.current.topics === undefined || Array.isArray(v.current.topics)) && (v.current.sessions === undefined || Array.isArray(v.current.sessions)))));
     part("savings", "oszczędzanie", v => (v.box === null || box(v.box)) && Array.isArray(v.old) && v.old.every(box));
