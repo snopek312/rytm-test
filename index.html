@@ -422,7 +422,6 @@ i.off{background:transparent!important;box-shadow:none}
 .sc-mini{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.85rem;color:var(--muted);height:calc(var(--sc-k,0) * 28px);opacity:var(--sc-k,0);overflow:hidden}
 .sc-mini b{font-family:var(--f-display);font-size:1.2rem;color:var(--sc-acc);font-variant-numeric:tabular-nums}
 .sc-mini .sc-pasek{font-size:.75rem}
-.sc-big{transform-origin:left center;transform:scale(calc(1 - .25 * var(--sc-k,0)));opacity:calc(1 - .55 * var(--sc-k,0))}
 /* the tabs: the active one is a pill that slides */
 .tabs.sctabs{position:relative}
 .sctabs .sc-pill{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:9px;background:var(--sc-acc);box-shadow:0 3px 14px -5px var(--sc-acc);transition:transform .34s cubic-bezier(.3,1.25,.5,1),width .3s ease;pointer-events:none}
@@ -457,7 +456,10 @@ i.off{background:transparent!important;box-shadow:none}
 .sc-spl{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linejoin:round;stroke-dasharray:100;opacity:.75}
 .sc-spd{stroke:var(--surface);stroke-width:1}
 .sc-spd.g1{fill:var(--g1-bg)}.sc-spd.g2{fill:var(--g2-bg)}.sc-spd.g3{fill:var(--g3-bg)}.sc-spd.g4{fill:var(--g4-bg)}.sc-spd.g5{fill:var(--g5-bg)}.sc-spd.g6{fill:var(--gold-c)}
-#scRoot .sc-chip{width:44px;height:44px;border-radius:50%}
+#scRoot .sc-chip{width:50px;height:50px;border-radius:50%}
+#scRoot .sc-chip b{font-size:1.44rem}
+#scRoot .sc-chip small{font-size:.66rem}
+#scRoot .sc-chip .sc-w{font-size:.6rem;top:5px;right:9px}
 .sc-chip .sc-w{top:1px;right:3px}
 .sc-chip.fake{border:2px dashed var(--fg);opacity:.9}
 .sc-sbtag{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:1px 7px;border-radius:999px;border:1px dashed var(--sc-acc);color:var(--sc-acc)}
