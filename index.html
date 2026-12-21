@@ -404,6 +404,219 @@ i.off{background:transparent!important;box-shadow:none}
 @keyframes sc-shine{0%{transform:translateX(-110%)}55%,100%{transform:translateX(110%)}}
 @keyframes sc-pop{0%{transform:scale(1)}25%{transform:scale(1.025);box-shadow:0 0 0 8px var(--gold-soft)}100%{transform:scale(1);box-shadow:none}}
 @media (prefers-reduced-motion:reduce){.sc-head.tier-3::after,.sc-head.celebrate{animation:none}}
+/* ================= Szkoła — Paczka 5 (21.12.2026): new look, short animations; all off with "Ogranicz ruch" ================= */
+@property --sc-acc{syntax:"<color>";inherits:true;initial-value:#3cc3d9}
+#v-school{--sc-acc:#3cc3d9;transition:--sc-acc .9s ease}
+/* grade colours from red (1) through orange, yellow, teal and turquoise to gold (6) */
+:root{--g1-bg:#c8412f;--g1-fg:#ffffff;--g2-bg:#d9762b;--g2-fg:#ffffff;--g3-bg:#d6ae2f;--g3-fg:#241b00;--g4-bg:#25998b;--g4-fg:#ffffff;--g5-bg:#0a7f95;--g5-fg:#ffffff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--g1-bg:#ef6f5e;--g1-fg:#1a0806;--g2-bg:#f2994a;--g2-fg:#1f1003;--g3-bg:#e6cf6a;--g3-fg:#211a00;--g4-bg:#4fc1b5;--g4-fg:#04201d;--g5-bg:#3cc3d9;--g5-fg:#081a20}}
+:root[data-theme="dark"]{--g1-bg:#ef6f5e;--g1-fg:#1a0806;--g2-bg:#f2994a;--g2-fg:#1f1003;--g3-bg:#e6cf6a;--g3-fg:#211a00;--g4-bg:#4fc1b5;--g4-fg:#04201d;--g5-bg:#3cc3d9;--g5-fg:#081a20}
+:is(.sc-tm-bar i,.sc-kbar i,.sc-dist i,.sc-hm td).g-1{background:var(--g1-bg);color:var(--g1-fg)}
+:is(.sc-tm-bar i,.sc-kbar i,.sc-dist i,.sc-hm td).g-2{background:var(--g2-bg);color:var(--g2-fg)}
+:is(.sc-tm-bar i,.sc-kbar i,.sc-dist i,.sc-hm td).g-3{background:var(--g3-bg);color:var(--g3-fg)}
+:is(.sc-tm-bar i,.sc-kbar i,.sc-dist i,.sc-hm td).g-4{background:var(--g4-bg);color:var(--g4-fg)}
+:is(.sc-tm-bar i,.sc-kbar i,.sc-dist i,.sc-hm td).g-5{background:var(--g5-bg);color:var(--g5-fg)}
+:is(.sc-tm-bar i,.sc-kbar i,.sc-dist i,.sc-hm td).g-6{background:linear-gradient(150deg,var(--gold-a),var(--gold-b) 38%,var(--gold-c) 70%,var(--gold-d));color:var(--gold-ink)}
+/* the sticky bar: the tabs, and the small average that grows in while the big one shrinks */
+.sc-stick{position:sticky;top:0;z-index:15;margin:0 -6px;padding:6px 6px 8px;background:linear-gradient(var(--bg) 82%,transparent)}
+.sc-mini{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.85rem;color:var(--muted);height:calc(var(--sc-k,0) * 28px);opacity:var(--sc-k,0);overflow:hidden}
+.sc-mini b{font-family:var(--f-display);font-size:1.2rem;color:var(--sc-acc);font-variant-numeric:tabular-nums}
+.sc-mini .sc-pasek{font-size:.75rem}
+.sc-big{transform-origin:left center;transform:scale(calc(1 - .25 * var(--sc-k,0)));opacity:calc(1 - .55 * var(--sc-k,0))}
+/* the tabs: the active one is a pill that slides */
+.tabs.sctabs{position:relative}
+.sctabs .sc-pill{position:absolute;top:4px;bottom:4px;left:0;width:0;border-radius:9px;background:var(--sc-acc);box-shadow:0 3px 14px -5px var(--sc-acc);transition:transform .34s cubic-bezier(.3,1.25,.5,1),width .3s ease;pointer-events:none}
+.sctabs .tab{position:relative;z-index:1;transition:color .25s}
+.sctabs.has-pill .tab[aria-selected="true"]{background:transparent;color:var(--bg)}
+.sctabs:not(.has-pill) .tab[aria-selected="true"]{background:var(--sc-acc)}
+/* the header glows softly in the colour of the average */
+.sc-head{box-shadow:0 0 0 1px color-mix(in srgb,var(--sc-acc) 30%,transparent),0 12px 36px -18px var(--sc-acc)}
+.sc-head.tier-0 .sc-avg{color:var(--sc-acc)}
+.sc-head.sandbox{border:1.5px dashed var(--sc-acc)}
+.sc-tools{display:flex;flex-wrap:wrap;gap:8px}
+#v-school .eyebrow{color:var(--sc-acc)}
+/* subject cards: a coloured bar on the side, a ring round the grade, a small line of the last results, round grade dots */
+#scRoot .sc-sub{position:relative;overflow:hidden;padding-left:17px}
+.sc-sub::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--line)}
+.sc-sub.bar-1::before{background:var(--g1-bg)}.sc-sub.bar-2::before{background:var(--g2-bg)}.sc-sub.bar-3::before{background:var(--g3-bg)}
+.sc-sub.bar-4::before{background:var(--g4-bg)}.sc-sub.bar-5::before{background:var(--g5-bg)}.sc-sub.bar-6::before{background:linear-gradient(var(--gold-b),var(--gold-c))}
+.sc-name{display:flex;align-items:center;gap:8px}
+.sc-subhead h2{display:flex;align-items:center;gap:10px}
+.sc-ic{width:22px;height:22px;flex:none;fill:none;stroke:var(--sc-acc);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.sc-subhead h2 .sc-ic{width:32px;height:32px}
+.sc-ringw{position:relative;flex:none;display:grid;place-items:center;width:46px;height:46px}
+.sc-detail .sc-ringw{width:52px;height:52px}
+.sc-ringw .sc-ring{position:absolute;inset:0;width:100%;height:100%}
+.sc-ringw .sc-gbig{width:32px;height:32px;border-radius:50%;font-size:1.2rem}
+.sc-ring circle{fill:none;stroke-width:4}
+.sc-ring-t{stroke:var(--ring-track)}
+.sc-ring-v{stroke-linecap:round;transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)}
+.sc-ring-v.g1{stroke:var(--g1-bg)}.sc-ring-v.g2{stroke:var(--g2-bg)}.sc-ring-v.g3{stroke:var(--g3-bg)}.sc-ring-v.g4{stroke:var(--g4-bg)}.sc-ring-v.g5{stroke:var(--g5-bg)}.sc-ring-v.g6{stroke:var(--gold-c)}
+.sc-mid{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sc-spark{flex:none;overflow:visible;margin-top:4px}
+.sc-spl{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linejoin:round;stroke-dasharray:100;opacity:.75}
+.sc-spd{stroke:var(--surface);stroke-width:1}
+.sc-spd.g1{fill:var(--g1-bg)}.sc-spd.g2{fill:var(--g2-bg)}.sc-spd.g3{fill:var(--g3-bg)}.sc-spd.g4{fill:var(--g4-bg)}.sc-spd.g5{fill:var(--g5-bg)}.sc-spd.g6{fill:var(--gold-c)}
+#scRoot .sc-chip{width:44px;height:44px;border-radius:50%}
+.sc-chip .sc-w{top:1px;right:3px}
+.sc-chip.fake{border:2px dashed var(--fg);opacity:.9}
+.sc-sbtag{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:1px 7px;border-radius:999px;border:1px dashed var(--sc-acc);color:var(--sc-acc)}
+/* numbers like an odometer */
+.od-c{position:relative;display:inline-block;overflow:hidden;color:transparent;height:1em;line-height:1;vertical-align:-.08em}
+.od-c::before{content:"0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";white-space:pre;position:absolute;left:0;right:0;top:0;text-align:center;line-height:1;color:var(--od-col,currentColor);
+  transform:translateY(calc(var(--d,0) * -1em));transition:transform .6s cubic-bezier(.2,.85,.25,1)}
+/* the time machine */
+.sc-tm-axis{position:relative;padding:4px 0 0}
+.sc-tm-axis input{width:100%;accent-color:var(--sc-acc);margin:2px 0}
+.sc-tm-marks{position:relative;height:6px;margin:0 9px}
+.sc-tm-marks i{position:absolute;top:0;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--sc-acc);opacity:.75}
+.sc-tm-ends{display:flex;justify-content:space-between;font-size:.75rem;color:var(--muted)}
+.sc-tm-now{margin:8px 0 4px}
+.sc-tm-avg{font-family:var(--f-display);font-size:1.35rem;color:var(--sc-acc);font-variant-numeric:tabular-nums}
+.sc-tm-rows{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sc-tm-rows li{display:grid;grid-template-columns:minmax(0,8em) 1fr 4.4em;gap:8px;align-items:center;font-size:.85rem}
+.sc-tm-rows .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-tm-bar,.sc-kbar{height:8px;border-radius:4px;background:var(--ring-track);overflow:hidden}
+.sc-tm-bar i,.sc-kbar i{display:block;height:100%;border-radius:4px;transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.sc-tm-rows b{text-align:right;font-variant-numeric:tabular-nums}
+.sc-tm-day ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:.88rem}
+.sc-tm-day .k{margin:6px 0 0;font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.sc-down{color:var(--bad)}
+/* the sandbox */
+.sc-sb{border:1.5px dashed var(--sc-acc)}
+.sc-sb-form{display:flex;flex-direction:column;gap:8px}
+.sc-sb-form select{font:inherit;color:var(--fg);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px}
+.sc-sb-pct{display:flex;align-items:center;gap:10px}
+.sc-sb-pct input{flex:1;accent-color:var(--sc-acc)}
+.sc-sb-pct output{min-width:5.5em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-sb-form .btn{align-self:flex-start}
+.sc-sb-res{margin:4px 0 0}
+.sc-sb-new{font-family:var(--f-display);font-size:1.45rem;color:var(--sc-acc);font-variant-numeric:tabular-nums}
+/* chances, the fan of scenarios */
+.sc-fanw svg{display:block;width:100%;height:auto}
+.sc-fan text{fill:var(--muted);font-size:10px}
+.sc-fan-g{stroke:var(--line);stroke-width:1}
+.sc-fan-out{fill:color-mix(in srgb,var(--sc-acc) 18%,transparent)}
+.sc-fan-in{fill:color-mix(in srgb,var(--sc-acc) 40%,transparent)}
+.sc-fan-mid{fill:none;stroke:var(--sc-acc);stroke-width:2.2;stroke-linejoin:round;stroke-dasharray:100}
+.sc-fan-leg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0}
+.sc-fan-leg i,.sc-leg i{display:inline-block;width:14px;height:8px;border-radius:2px}
+.sc-fan-leg .l-in{background:color-mix(in srgb,var(--sc-acc) 40%,transparent)}.sc-fan-leg .l-out{background:color-mix(in srgb,var(--sc-acc) 18%,transparent)}.sc-fan-leg .l-mid{height:2px;background:var(--sc-acc)}
+.sc-ch .sc-tiles .tile:last-child{grid-column:1/-1}
+.sc-chl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}
+.sc-chl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:.9rem}
+.sc-chl .n{grid-row:1;grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc-chl .v{grid-row:1;grid-column:2;text-align:right}
+.sc-chl .sc-dist{grid-row:2;grid-column:1/-1;display:flex;gap:1px;height:8px;border-radius:4px;overflow:hidden;background:var(--ring-track)}
+.sc-chl li.few{opacity:.72}
+.sc-few{font-size:.68rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px}
+/* the certificate forecast */
+.sc-cert{background:linear-gradient(160deg,color-mix(in srgb,var(--sc-acc) 11%,var(--surface)),var(--surface) 62%);border-color:color-mix(in srgb,var(--sc-acc) 40%,var(--line))}
+.sc-cert-l{list-style:none;margin:0;padding:0}
+.sc-cert-l li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:.92rem}
+.sc-cert-l .g{color:var(--muted);font-size:.8rem}
+.sc-cert-foot{display:flex;justify-content:space-between;align-items:baseline;padding-top:6px;font-weight:600}
+.sc-cert-foot b{font-family:var(--f-display);font-size:2rem;color:var(--sc-acc);font-variant-numeric:tabular-nums}
+.sc-cert-p{display:flex;align-items:center;gap:10px;font-weight:700}
+.sc-cert-p svg{width:112px;height:14px;flex:none}
+.sc-cert-p .w{fill:#ffffff;stroke:var(--line)}.sc-cert-p .r{fill:#d4213d}
+/* kinds of grades */
+.sc-kl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.sc-kl li{display:grid;grid-template-columns:minmax(0,7.6em) 1fr 3.7em 2.3em;gap:8px;align-items:center;font-size:.88rem}
+.sc-kl b{text-align:right;font-variant-numeric:tabular-nums}.sc-kl small{text-align:right;color:var(--muted)}
+.sc-tips{margin:10px 0 0;padding-left:1.1em;display:flex;flex-direction:column;gap:5px;font-size:.9rem}
+/* radar and heat map */
+.sc-radw{max-width:340px;margin:0 auto}
+.sc-radar{display:block;width:100%;height:auto;overflow:visible}
+.sc-rd-grid{fill:none;stroke:var(--line);stroke-width:1}
+.sc-rd-I{fill:color-mix(in srgb,var(--trend) 22%,transparent);stroke:var(--trend);stroke-width:2;stroke-linejoin:round}
+.sc-rd-II{fill:color-mix(in srgb,var(--sc-acc) 28%,transparent);stroke:var(--sc-acc);stroke-width:2;stroke-linejoin:round}
+.sc-radar text{fill:var(--muted);font-size:10.5px}
+.sc-leg{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 10px;font-size:.85rem;color:var(--muted);margin:4px 0 0}
+.sc-leg .l-I{background:var(--trend)}.sc-leg .l-II{background:var(--sc-acc)}
+.sc-hm{border-collapse:separate;border-spacing:3px;font-size:.78rem}
+.sc-hm th{font-weight:600;color:var(--muted);text-align:left;white-space:nowrap;padding:0 4px;text-transform:none;letter-spacing:0;font-size:.78rem;border:0}
+.sc-hm tbody th{max-width:7.2em;overflow:hidden;text-overflow:ellipsis}
+.sc-hm thead th{text-align:center;font-size:.7rem}
+.sc-hm td{min-width:24px;height:26px;padding:0;border:0;border-radius:6px;text-align:center;font-family:var(--f-display);font-weight:700}
+.sc-hm td.none{background:color-mix(in srgb,var(--line) 45%,transparent)}
+/* heavy weeks */
+.sc-wk{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sc-wk li{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;border-radius:10px;background:var(--bg);border:1px solid var(--line);text-align:center}
+.sc-wk .d{font-size:.72rem;color:var(--muted)}
+.sc-wk b{font-family:var(--f-display);font-size:1.45rem;line-height:1.1}
+.sc-wk small{font-size:.66rem;color:var(--muted)}
+.sc-wk .lv-1{border-color:color-mix(in srgb,var(--sc-acc) 55%,var(--line))}
+.sc-wk .lv-2{background:color-mix(in srgb,#f2994a 15%,var(--bg));border-color:#f2994a}
+.sc-wk .lv-3{background:color-mix(in srgb,#ef4f3f 22%,var(--bg));border-color:#ef4f3f;box-shadow:0 0 18px -4px #ef4f3f}
+.sc-wk .lv-3 b{color:#ff7a6b}
+.sc-heavy{margin:8px 0 0;font-size:.86rem;color:var(--bad)}
+/* photos of marked tests */
+.sc-ph{display:flex;flex-direction:column;gap:4px}
+.sc-ph .k{font-size:.75rem;color:var(--muted)}
+.ph-row{display:flex;flex-wrap:wrap;gap:8px}
+.ph-th{width:64px;height:64px;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);cursor:pointer}
+.ph-th img{display:block;width:100%;height:100%;object-fit:cover}
+.ph-add{width:64px;height:64px;border:1.5px dashed var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.7rem;color:var(--muted);cursor:pointer}
+.ph-add span:first-of-type{font-size:1.3rem;line-height:1}
+.ph-add.off{opacity:.5;cursor:default}
+.ph-view{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.84)}
+.ph-view[hidden]{display:none}
+.ph-box{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:min(96vw,900px)}
+.ph-box img{max-width:100%;max-height:72vh;border-radius:10px}
+.ph-box .meta{color:#dddddd}
+/* buttons with "weight": they give under the finger */
+#v-school :is(.btn,.chip,.icon-btn,.tab,.sc-chip,.seg-b,.upload,.ph-th){transition:transform .12s ease}
+#v-school :is(.btn,.chip,.icon-btn,.tab,.sc-chip,.seg-b,.upload,.ph-th):active:not(:disabled){transform:scale(.94)}
+/* animations: entering a tab (cascade), things drawing themselves, a new grade, a new level */
+@keyframes sc-in{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes sc-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes sc-ring{from{stroke-dashoffset:var(--c)}}
+@keyframes sc-grow{from{transform:scaleX(0)}}
+@keyframes sc-fade{from{opacity:0}}
+@keyframes sc-radar{from{transform:scale(0);opacity:0}}
+@keyframes sc-cell{from{transform:scale(.4);opacity:0}}
+@keyframes sc-flip{0%{transform:perspective(300px) rotateY(90deg) scale(.6);opacity:0}55%{transform:perspective(300px) rotateY(-14deg) scale(1.12);opacity:1}75%{transform:scale(.94)}90%{transform:scale(1.03)}100%{transform:none}}
+@keyframes sc-level{0%{box-shadow:0 0 0 0 var(--sc-acc)}30%{box-shadow:0 0 0 6px color-mix(in srgb,var(--sc-acc) 40%,transparent);transform:scale(1.015)}100%{box-shadow:0 0 0 0 transparent;transform:none}}
+@keyframes sc-bump{30%{transform:scale(1.3)}60%{transform:scale(.92)}100%{transform:none}}
+@keyframes sc-bounce{30%{transform:translateY(-5px)}55%{transform:translateY(1px)}75%{transform:translateY(-2px)}100%{transform:none}}
+.sc-enter > *,.sc-enter .sc-list > .sc-sub{animation:sc-in .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 55ms)}
+.sc-enter .sc-ring-v{animation:sc-ring 1s cubic-bezier(.2,.8,.2,1) both}
+.sc-enter .sc-spl,.sc-enter .sc-fan-mid{animation:sc-draw 1.1s ease both}
+.sc-enter :is(.sc-fan-out,.sc-fan-in){animation:sc-fade .9s ease both}
+.sc-enter :is(.sc-dist,.sc-kbar i,.sc-tm-bar i){transform-origin:left;animation:sc-grow .75s cubic-bezier(.2,.8,.2,1) both}
+.sc-enter :is(.sc-rd-I,.sc-rd-II){transform-origin:150px 150px;animation:sc-radar .8s cubic-bezier(.2,.8,.2,1) both}
+.sc-enter .sc-rd-II{animation-delay:.18s}
+.sc-enter .sc-hm td{animation:sc-cell .4s ease both;animation-delay:calc(var(--i,0) * 40ms)}
+.sc-cert.draw .sc-cert-p rect{transform-box:fill-box;transform-origin:left;animation:sc-grow .9s cubic-bezier(.2,.8,.2,1) both}
+.sc-cert.draw .sc-cert-p .r{animation-delay:.3s}
+.sc-chip.sc-new{animation:sc-flip .65s cubic-bezier(.2,.8,.2,1) both}
+.sc-sub.sc-levelup{animation:sc-level 1s ease-out}
+.sc-sub.sc-levelup .sc-gbig{animation:sc-bump .7s ease-out}
+.sc-sub.sc-levelup .sc-chip:not(.sc-new){animation:sc-bounce .55s ease-out}
+/* subject icons come alive once, when the subject is opened */
+@keyframes ic-spin{to{transform:rotate(360deg)}}
+@keyframes ic-blink{50%{opacity:0}}
+@keyframes ic-bub{0%{transform:translateY(3px);opacity:0}50%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes ic-grow{from{transform:scale(.2)}}
+@keyframes ic-globe{33%{transform:scaleX(.1)}66%{transform:scaleX(1.9)}100%{transform:none}}
+@keyframes ic-flip{to{transform:rotate(180deg)}}
+@keyframes ic-pop{from{transform:scale(.4)}}
+@keyframes ic-jump{30%{transform:translateY(-5px)}55%{transform:none}70%{transform:translateY(-2px)}100%{transform:none}}
+.sc-ic.anim .ic-a{transform-origin:12px 12px;animation:ic-spin 1.4s cubic-bezier(.3,.7,.3,1) 1}
+.sc-ic.anim .ic-d{stroke-dasharray:100;animation:sc-draw 1.1s ease both}
+.sc-ic.anim .ic-b{animation:ic-blink .5s steps(1) 4}
+.sc-ic.anim .ic-u{animation:ic-bub 1.1s ease-out 1}
+.sc-ic.anim .ic-g{transform-origin:5px 19px;animation:ic-grow .9s cubic-bezier(.3,1.4,.5,1) 1}
+.sc-ic.anim .ic-r{transform-origin:12px 12px;animation:ic-globe 1.3s ease-in-out 1}
+.sc-ic.anim .ic-h{transform-origin:12px 12px;animation:ic-flip 1s cubic-bezier(.5,0,.3,1) 1}
+.sc-ic.anim .ic-p{transform-origin:12px 12px;animation:ic-pop .7s cubic-bezier(.3,1.6,.5,1) 1}
+.sc-ic.anim .ic-j{animation:ic-jump .8s cubic-bezier(.3,.7,.4,1) 1}
+/* "Ogranicz ruch": no animations and no sliding in Szkoła */
+@media (prefers-reduced-motion:reduce){
+  #v-school,#v-school *,#v-school *::before,#v-school *::after{animation:none!important;transition:none!important}
+}
+
 .sc-retk{color:var(--gold-word);font-weight:700;font-size:.85em}
 .sc-tiles .tile{background:var(--bg)}
 .sc-tiles .tile .v{font-size:1.6rem}
@@ -1655,13 +1868,14 @@ rect.ci-int,i.ci-int{fill:var(--accent);background:var(--accent)}
     </div>
     <button class="upload" type="button" id="scAdd">+ Dodaj ocenę</button>
   </header>
+  <div class="sc-stick"><div class="sc-mini" id="scMini" aria-hidden="true"></div>
   <nav class="tabs swimtabs sctabs five" role="tablist" aria-label="Szkoła">
     <button class="tab" role="tab" id="sct-przedmioty" aria-selected="true">Przedmioty</button>
     <button class="tab" role="tab" id="sct-analiza" aria-selected="false">Analiza</button>
     <button class="tab" role="tab" id="sct-wykresy" aria-selected="false">Wykresy</button>
     <button class="tab" role="tab" id="sct-sprawdziany" aria-selected="false">Sprawdziany</button>
     <button class="tab" role="tab" id="sct-zadania" aria-selected="false">Zadania</button>
-  </nav>
+  </nav></div>
   <div class="rope" aria-hidden="true"></div>
   <div id="scRoot"></div>
   <div id="hwRoot" hidden></div>
@@ -1841,6 +2055,8 @@ rect.ci-int,i.ci-int{fill:var(--accent);background:var(--accent)}
 <script src="visited.js"></script>
 <script src="compound.js"></script>
 <script src="physics.js"></script>
+<script src="schoolplus.js"></script>
+<script src="photos.js"></script>
 <script>
 const SAMPLE_CSV = /*SAMPLE_CSV*/null;
 // stage 2B: all data is in the data store (store.js, through bridge.js); the stage-1 keys are only read by the migration
@@ -1868,7 +2084,7 @@ function showView(v){
   clearTimeout(showView.t); showView.t = setTimeout(() => ve.classList.remove("enter"), 800);
   for(const x of ["today","habits","swim","school","data"]) $("bb-"+x).toggleAttribute("aria-current", x === (BAR_OF[v] || v));
   if(v === "swim"){ showTab(swimTab); }
-  else { if(v === "birthdays") Birthdays.markSeen(); setHash(hashOf(v)); ({ today: Plan, school: School, sleep: Sleep, birthdays: Birthdays, goals: Goals, portfolio: Portfolio, study: Study, savings: Savings, habits: Habits, settings: Settings, meet: Meets, piano: Piano, visited: Visited }[v] || { render: renderData }).render(); }
+  else { if(v === "birthdays") Birthdays.markSeen(); if(v === "school") School.ui.enter = true; setHash(hashOf(v)); ({ today: Plan, school: School, sleep: Sleep, birthdays: Birthdays, goals: Goals, portfolio: Portfolio, study: Study, savings: Savings, habits: Habits, settings: Settings, meet: Meets, piano: Piano, visited: Visited }[v] || { render: renderData }).render(); }
   updateBadges();
   try{ window.scrollTo({top:0}); }catch(e){}
 }
@@ -1880,7 +2096,7 @@ const Goals = window.RytmGoals, Portfolio = window.RytmPortfolio, Study = window
 const Homework = window.RytmHomework, Sleep = window.RytmSleep, Birthdays = window.RytmBirthdays, Settings = window.RytmSettings;
 const Analysis = window.RytmSwimAnalysis;
 const Wrapped = window.RytmWrapped;
-const Meets = window.RytmMeets, Piano = window.RytmPiano, Visited = window.RytmVisited;
+const Meets = window.RytmMeets, Piano = window.RytmPiano, Visited = window.RytmVisited, Photos = window.RytmPhotos;
 // "now" for the app: the phone's time, or the wall clock of the zone chosen in Ustawienia
 const appNow = () => Settings.now();
 document.addEventListener("click", e => { const b = e.target.closest("[data-goview]"); if(b) showView(b.dataset.goview); });
@@ -2340,7 +2556,7 @@ if(window.claude && typeof window.claude.use === "function") window.claude.use("
 function currentState(){
   return { csvText, fit:{ acts:store.acts, bad:store.bad, last:store.last, hidden:store.hidden }, habits: Habits.exportState(), attendance: Attendance.exportState(), school: School.exportState(), manualRecords: Records.exportState(),
     plan: Plan.exportState(), goals: Goals.exportState(), portfolio: Portfolio.exportState(), study: Study.exportState(), savings: Savings.exportState(),
-    homework: Homework.exportState(), sleep: Sleep.exportState(), birthdays: Birthdays.exportState(), prefs: Settings.exportState(), swim: Analysis.exportState(), meets: Meets.exportState(), piano: Piano.exportState(), visited: Visited.exportState() };
+    homework: Homework.exportState(), sleep: Sleep.exportState(), birthdays: Birthdays.exportState(), prefs: Settings.exportState(), swim: Analysis.exportState(), meets: Meets.exportState(), piano: Piano.exportState(), visited: Visited.exportState(), photos: Photos.exportState() };
 }
 function currentSummary(){ return Backup.build(currentState(), { csvRows: all.length }).summary; }
 
@@ -2400,7 +2616,7 @@ function renderPreview(){
   if(!p){ box.hidden = true; box.innerHTML = ""; return; }
   const rows = [["Treningi z plików FIT","fitTrainings"],["Treningi z listy CSV","csvTrainings"],["Usunięte treningi","hiddenTrainings"],["Nawyki","habits"],["Dni z wpisami nawyków","habitDays"],["Notatki","notes"],["Pominięte dni (nawyki)","skippedDays"],["Oznaczone dni treningowe","cancelledTrainings"],["Nieobecności zaznaczone ręcznie","markedAbsences"],["Obecności zaznaczone ręcznie (bez zegarka)","markedPresence"],["Oceny (szkoła)","schoolGrades"],["Wyniki wpisane ręcznie (rekordy)","manualRecords"],
     ["Wydarzenia w kalendarzu","planEvents"],["Cele","goals"],["Portfolio (aktywności i osiągnięcia)","portfolio"],["Działy z postępem (matura)","studyTopics"],["Oszczędzanie (zaszyfrowane)","savings"],
-    ["Zadania domowe","homework"],["Zapisane noce (sen)","sleepNights"],["Urodziny","birthdays"],["Starty (dzień zawodów)","meetStarts"],["Ćwiczenia na pianinie","pianoSessions"],["Odwiedzone miejsca (Byłem tu)","visitedPlaces"]];
+    ["Zadania domowe","homework"],["Zapisane noce (sen)","sleepNights"],["Urodziny","birthdays"],["Starty (dzień zawodów)","meetStarts"],["Ćwiczenia na pianinie","pianoSessions"],["Odwiedzone miejsca (Byłem tu)","visitedPlaces"],["Zdjęcia prac (szkoła)","testPhotos"]];
   const cell = (k, v) => k === "savings" ? (v ? "zaszyfrowane" : "–") : (v ?? "–");
   const when = new Date(p.backup.exportedAt);
   const hasData = Object.values(p.cur).some(v=>typeof v === "number" && v > 0);
@@ -2534,7 +2750,9 @@ function schoolPersist(){
   const B = RytmData.bridge;
   return { load: ()=>B.loadSchool(), save: s=>B.saveSchool(s), whenSaved: RytmData.whenSaved, writable: ()=>RytmData.mode === "normal",
     onChange: ()=>{ if(curView === "today") Plan.render(); else if(hwOpen()) Homework.render(); },
-    homework: ()=>Homework.render(), onTab: ()=>{ if(curView === "school") setHash(hashOf("school")); } };
+    homework: ()=>Homework.render(), onTab: ()=>{ if(curView === "school") setHash(hashOf("school")); },
+    // heavy weeks (Paczka 5): competitions from Frekwencja (days marked "Zawody") and from Dzień zawodów
+    events: ()=>[...Object.entries(Attendance.exportState().cancelled || {}).filter(([k,v])=>v === "Zawody").map(([k])=>k), ...Meets.exportState().meets.map(m=>m.date)] };
 }
 function recordsPersist(){
   const B = RytmData.bridge;
@@ -2674,6 +2892,7 @@ function useData(){
   if(Settings.tz || zoneSet) applyZone();
   applyLang(Settings.lang);
   Attendance.attach(attendancePersist());
+  Photos.attach(partPersist("photos"), ()=>{ if(curView === "school") School.render(); });
   School.attach(schoolPersist());
   RytmSearch.attach({ items: searchItems });
   Records.attach(recordsPersist());

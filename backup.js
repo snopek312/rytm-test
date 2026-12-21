@@ -19,7 +19,7 @@
   const FORMAT = 1;
   const HABIT_TYPES = ["count", "bool", "amount", "time"];
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
-  const PARTS = ["plan", "goals", "portfolio", "study", "savings", "homework", "sleep", "birthdays", "prefs", "swim", "meets", "piano", "visited"];
+  const PARTS = ["plan", "goals", "portfolio", "study", "savings", "homework", "sleep", "birthdays", "prefs", "swim", "meets", "piano", "visited", "photos"];
   const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
   // FNV-1a over the UTF-16 code units: detects a cut-off or hand-edited file (not a security measure)
@@ -53,6 +53,7 @@
       birthdays: ((data.birthdays && data.birthdays.people) || []).length,
       meetStarts: ((data.meets && data.meets.meets) || []).reduce((a, m) => a + ((m && m.starts) || []).length, 0),
       pianoSessions: ((data.piano && data.piano.sessions) || []).length,
+      testPhotos: ((data.photos && data.photos.items) || []).length,
       visitedPlaces: ["world", "pl", "us"].reduce((a, k) => a + ((data.visited && Array.isArray(data.visited[k])) ? data.visited[k].length : 0), 0),
       swimTests: ((data.swim && data.swim.css) || []).length + ((data.swim && data.swim.goals) || []).length,
       goals: ((data.goals && data.goals.goals) || []).length,
@@ -189,6 +190,7 @@
     part("meets", "dzień zawodów", v => Array.isArray(v.meets) && v.meets.every(x => isObj(x) && typeof x.id === "string" && typeof x.date === "string" && Array.isArray(x.starts)));
     part("piano", "pianino", v => Array.isArray(v.sessions) && v.sessions.every(x => isObj(x) && typeof x.id === "string" && typeof x.date === "string"));
     part("visited", "byłem tu", v => ["world", "eu", "pl", "us"].every(k => v[k] === undefined || (Array.isArray(v[k]) && v[k].every(x => typeof x === "string"))));
+    part("photos", "zdjęcia prac", v => Array.isArray(v.items) && v.items.every(x => isObj(x) && typeof x.id === "string" && typeof x.data === "string"));
     part("prefs", "ustawienia", v => (v.lang === undefined || typeof v.lang === "string") && (v.tz === undefined || typeof v.tz === "string") && (v.units === undefined || typeof v.units === "string"));
     part("study", "nauka", v => Array.isArray(v.subjects) && Array.isArray(v.tests) && (v.current === undefined || (isObj(v.current) && (v.current.topics === undefined || Array.isArray(v.current.topics)) && (v.current.sessions === undefined || Array.isArray(v.current.sessions)))));
     part("savings", "oszczędzanie", v => (v.box === null || box(v.box)) && Array.isArray(v.old) && v.old.every(box));
@@ -221,6 +223,7 @@
     lost("meetStarts", "Starty (dzień zawodów)");
     lost("pianoSessions", "Ćwiczenia na pianinie");
     lost("visitedPlaces", "Odwiedzone miejsca (Byłem tu)");
+    lost("testPhotos", "Zdjęcia prac (szkoła)");
     lost("swimTests", "Testy CSS i cele startowe (analiza pływania)");
     if ((current.savings || 0) > (incoming.savings || 0)) out.push("Oszczędzanie: na urządzeniu są zaszyfrowane dane, a w kopii ich nie ma.");
     if (current.lastDay && incoming.lastDay && incoming.lastDay < current.lastDay)

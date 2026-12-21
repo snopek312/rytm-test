@@ -180,10 +180,16 @@
   const RETAKE_NAME = { replace: "poprawa zastępuje ocenę", both: "liczą się obie oceny", max: "liczy się lepsza z dwóch" };
   const when = n => (n === 0 ? "dziś" : n === 1 ? "jutro" : n === 2 ? "pojutrze" : n > 0 ? `za ${n} ${plural(n, "dzień", "dni", "dni")}` : n === -1 ? "wczoraj" : `${-n} ${plural(-n, "dzień", "dni", "dni")} temu`);
 
+  // Paczka 5 (21.12.2026): forecasts (schoolplus.js), photos (photos.js), the new look and short animations
+  const SP = () => g.RytmSchoolPlus, PH = () => g.RytmPhotos;
+  const still = () => !!(g.matchMedia && g.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  let version = 0, memo = {}, entering = false;
+  const memoOf = (k, f) => { if (!memo[k] || memo[k].v !== version) memo[k] = { v: version, x: f() }; return memo[k].x; };
   let S = defaults(), P = null, now = () => new Date();
   const tierSeen = {};
   const TABS = ["przedmioty", "analiza", "wykresy", "sprawdziany", "zadania"];
-  const ui = { tab: "przedmioty", term: null, y0: null, sid: null, gid: null, sheet: null, chartSid: null, anFilter: "all", setOpen: false };
+  const ui = { tab: "przedmioty", term: null, y0: null, sid: null, gid: null, sheet: null, chartSid: null, anFilter: "all", setOpen: false,
+    sandbox: null, sb: { sid: null, pct: 80, cat: "spr" }, tm: false, tmDay: null, justAdded: null, levelUp: null, enter: false, iconOnce: null };
   let charts = [];
   const today = () => dayKey(now());
   const canWrite = () => !!(P && P.writable && P.writable());
@@ -202,24 +208,62 @@
   // store confirmed the save; if writing is off, the screen goes back to what is stored
   // other screens that show school data (the calendar, Nauka) are told after every change, also after "Cofnij"
   const changed = () => { if (P && P.onChange) try { P.onChange(); } catch (e) {} };
-  function save(next, okText, undoTo) {
+  function save(next, okText, undoTo, onOk) {
     if (!P || !P.save) return false;
-    const prev = S;
+    const prev = S; version++;
     S = normalize(next);
     let res;
     try { res = { ok: true, saved: P.save(exportState()) }; }
     catch (e) { S = normalize(P.load ? P.load() : prev); render(); changed(); return false; }
     render(); changed();
-    if (okText && P.whenSaved) P.whenSaved(res, () => say().info(okText, undoTo ? { action: { label: "Cofnij", fn: () => save(undoTo, "Cofnięto.") } } : undefined));
+    if (okText && P.whenSaved) P.whenSaved(res, () => { say().info(okText, undoTo ? { action: { label: "Cofnij", fn: () => save(undoTo, "Cofnięto.") } } : undefined); if (onOk) onOk(); });
     return true;
   }
 
   /* ---------- small pieces ---------- */
+  // subject icons (Paczka 5): drawn lines; when a subject is opened its icon moves once (an atom turns, a chart draws itself,
+  // a cursor blinks…), never in a loop
+  const ICONS = {
+    atom: '<ellipse cx="12" cy="12" rx="9" ry="3.6"/><g class="ic-a"><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/></g><circle cx="12" cy="12" r="1.6" class="ic-f"/>',
+    chart: '<path d="M4 20V4M4 20h16"/><polyline class="ic-d" points="6,16 10,11 13,13 19,6" pathLength="100"/>',
+    cursor: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10l3 2-3 2"/><path class="ic-b" d="M12 15h5"/>',
+    flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><circle class="ic-u" cx="12" cy="16" r="1.3"/>',
+    leaf: '<g class="ic-g"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15"/><path d="M5 19l8-8"/></g>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><ellipse class="ic-r" cx="12" cy="12" rx="4" ry="9"/>',
+    glass: '<g class="ic-h"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></g>',
+    bubble: '<g class="ic-p"><path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/></g>',
+    book: '<path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5z"/><path class="ic-d" d="M12 6v14" pathLength="100"/>',
+    ball: '<g class="ic-j"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/></g>',
+    heart: '<path class="ic-p" d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+    star: '<path class="ic-p" d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>' };
+  function iconKey(name) {
+    const n = String(name).toLowerCase();
+    return /wychowanie fiz|^wf/.test(n) ? "ball" : /fiz/.test(n) ? "atom" : /inform/.test(n) ? "cursor" : /mat|biznes|ekonom/.test(n) ? "chart" : /chem/.test(n) ? "flask"
+      : /bio/.test(n) ? "leaf" : /geo/.test(n) ? "globe" : /hist|wos|obywat/.test(n) ? "glass" : /polski/.test(n) ? "book" : /język|jezyk|angiel|hiszp|niem|franc|ros/.test(n) ? "bubble"
+      : /zdrow/.test(n) ? "heart" : "star";
+  }
+  const icon = (s, anim) => `<svg class="sc-ic ic-${iconKey(s.name)}${anim ? " anim" : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[iconKey(s.name)]}</svg>`;
+  // numbers like a car's odometer: when a shown number changes, its digits roll to the new ones (not with "Ogranicz ruch")
+  const odoLast = {};
+  function odometers(root) {
+    const anim = !still() && typeof g.requestAnimationFrame === "function";
+    for (const el of root.querySelectorAll("[data-od]")) {
+      const k = el.dataset.od, to = el.textContent, from = odoLast[k]; odoLast[k] = to;
+      if (!anim || from == null || from === to || from.length !== to.length) continue;
+      // the text stays the real number (for reading aloud, copying, translating); the rolling digits are drawn by CSS (::before)
+      let col = g.getComputedStyle ? g.getComputedStyle(el).color : ""; if (!col || /rgba\(0, 0, 0, 0\)|transparent/.test(col)) col = "var(--sc-acc)";
+      el.style.setProperty("--od-col", col);
+      el.innerHTML = [...to].map((ch, i) => (/\d/.test(ch) && /\d/.test(from[i]) && ch !== from[i] ? `<span class="od-c" data-t="${ch}" style="--d:${from[i]}">${ch}</span>` : esc(ch))).join("");
+      g.requestAnimationFrame(() => g.requestAnimationFrame(() => { for (const c of el.querySelectorAll(".od-c")) c.style.setProperty("--d", c.dataset.t); }));
+      setTimeout(() => { if (el.isConnected && el.querySelector(".od-c") && el.textContent === to) el.textContent = to; }, 800);
+    }
+  }
   const gcls = gr => `g-${gr || 0}`;
   function chip(x) {
+    if (x.fake) { const gr = gradeOf(x.pct, S.settings.th); return `<button type="button" class="sc-chip fake ${gcls(gr)}${ui.justAdded === x.id ? " sc-new" : ""}" data-scact="sbDel" data-i="${x.id.slice(2)}" aria-label="${esc(`Wymyślona ocena ${pctTxt(x.pct)} — usuń`)}"><b>${gr}</b><small>${pctTxt(x.pct)}</small><i class="sc-w" aria-hidden="true">${x.w}</i></button>`; }
     const st = S.settings, eff = parts(x, st.retake, false), shown = x.retake != null ? eff[eff.length - 1][0] : x.pct, gr = gradeOf(shown, st.th);
     const tip = `<span class="sc-tip" role="tooltip"><b>${esc(catName(x.cat))} · waga ${x.w}</b><span>${pctTxt(x.pct)} → ${gradeOf(x.pct, st.th)} (${GRADE_NAMES[gradeOf(x.pct, st.th)]})${x.retake != null ? `<br>poprawa: ${pctTxt(x.retake)} → ${gradeOf(x.retake, st.th)}` : ""}</span><span>${esc(dayTxt(x.date))}</span>${x.desc ? `<span class="sc-tipd">${esc(x.desc)}</span>` : ""}</span>`;
-    return `<button type="button" class="sc-chip ${gcls(gr)}${x.flag ? " f-" + x.flag : ""}${x.retake != null ? " has-retake" : ""}${ui.gid === x.id ? " open" : ""}" data-scact="chip" data-gid="${x.id}"
+    return `<button type="button" class="sc-chip ${gcls(gr)}${x.flag ? " f-" + x.flag : ""}${x.retake != null ? " has-retake" : ""}${ui.gid === x.id ? " open" : ""}${ui.justAdded === x.id ? " sc-new" : ""}" data-scact="chip" data-gid="${x.id}"
       aria-label="${esc(`${catName(x.cat)}, waga ${x.w}: ${pctTxt(x.pct)}, ocena ${gradeOf(x.pct, st.th)}${x.desc ? ", " + x.desc : ""}`)}" aria-expanded="${ui.gid === x.id}"><b>${gr}</b><small>${pctTxt(shown)}</small><i class="sc-w" aria-hidden="true">${x.w}</i>${tip}</button>`;
   }
   function meter(avg) {
@@ -241,7 +285,7 @@
         <button type="button" class="chip sc-flag zle" data-scact="flag" data-f="zle" data-gid="${x.id}" aria-pressed="${x.flag === "zle"}" ${dis}>✗ Nie podoba mi się</button>
         <button type="button" class="btn" data-scact="edit" data-gid="${x.id}" ${dis}>Edytuj</button>
         <button type="button" class="btn" data-scact="retake" data-gid="${x.id}" ${dis}>${x.retake != null ? "Zmień poprawę" : "Poprawa"}</button>
-      </div></div>`;
+      </div>${PH() && PH().thumbs ? `<div class="sc-ph"><span class="k">Zdjęcie pracy</span>${PH().thumbs(PH().forGrade(x.id), { add: { gid: x.id, sid: x.sid, date: x.date } })}</div>` : ""}</div>`;
   }
 
   /* ---------- the screen ---------- */
@@ -261,18 +305,42 @@
         <div class="sc-year"><button type="button" class="icon-btn" data-scact="yprev" aria-label="Poprzedni rok szkolny">‹</button><strong>${esc(Y.label)}</strong><button type="button" class="icon-btn" data-scact="ynext" aria-label="Następny rok szkolny" ${ui.y0 >= schoolYearOf(today()) ? "disabled" : ""}>›</button></div>
         <span class="seg small sc-terms" role="group" aria-label="Okres">${["I", "II", "rok"].map(t => `<button type="button" class="seg-b" data-scact="term" data-t="${t}" aria-pressed="${ui.term === t}">${t === "rok" ? "Rok" : t + " półr."}</button>`).join("")}</span>
       </div>`;
+    entering = ui.enter && !still(); ui.enter = false;
     let body = "";
     if (ui.tab === "przedmioty") body = ui.sid && sub(ui.sid) ? subjectView(sub(ui.sid), R) : subjectsView(R);
     else if (ui.tab === "analiza") body = analysisView(R);
     else if (ui.tab === "wykresy") body = chartsView(R);
     else body = testsView();
     root.innerHTML = (ui.tab === "sprawdziany" ? "" : bar) + body;
+    // the colour of the Szkoła tab follows the average (orange → turquoise → gold), the small sticky average at the top
+    const shownAvg = overview(ui.sandbox && SP() ? SP().withExtra(S, ui.sandbox, today()) : S, R).avg, vs = $("v-school");
+    if (vs && SP()) vs.style.setProperty("--sc-acc", SP().accentFor(shownAvg));
+    const mini = $("scMini"); if (mini) mini.innerHTML = `<span>Średnia</span> <b data-od="mini">${shownAvg == null ? "–" : f2(shownAvg)}</b>${shownAvg != null && shownAvg >= S.settings.pasek ? ` <span class="sc-pasek ok">pasek</span>` : ""}${ui.sandbox ? ` <span class="sc-sbtag">co jeśli</span>` : ""}`;
+    // entering a tab: the parts come in one after another (cascade)
+    root.classList.toggle("sc-enter", entering);
+    if (entering) { [...root.children].forEach((el, i) => el.style.setProperty("--i", Math.min(i, 8))); root.querySelectorAll(".sc-list > .sc-sub").forEach((el, i) => el.style.setProperty("--i", Math.min(i + 2, 10))); }
     if (ui.tab === "wykresy") drawCharts(R);
     if (ui.tab === "przedmioty" && ui.sid) drawSubjectChart(R);
+    odometers(root); if (mini) odometers(mini);
+    ui.justAdded = null; ui.levelUp = null; ui.iconOnce = null;
+    movePill();
     renderSheet();
+  }
+  // the active tab is a "pill" that slides to the new one
+  function movePill() {
+    const nav = $("sct-przedmioty") && $("sct-przedmioty").parentNode, pill = nav && nav.querySelector(".sc-pill"), b = $("sct-" + ui.tab);
+    if (!pill || !b) return;
+    nav.classList.toggle("has-pill", b.offsetWidth > 0);
+    pill.style.width = b.offsetWidth + "px"; pill.style.transform = `translateX(${b.offsetLeft}px)`;
+    if (nav.scrollWidth > nav.clientWidth) { const l = b.offsetLeft - 8, r = b.offsetLeft + b.offsetWidth + 8; if (l < nav.scrollLeft) nav.scrollLeft = l; else if (r > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = r - nav.clientWidth; }
   }
 
   function subjectsView(R) {
+    if (!ui.sandbox || !SP()) return subjectsBody(R);
+    const real = S; S = SP().withExtra(real, ui.sandbox, today());
+    try { return sandboxView(R, real) + subjectsBody(R); } finally { S = real; }
+  }
+  function subjectsBody(R) {
     const O = overview(S, R), T = today();
     const inR = S.grades.filter(x => inRange(x.date, R));
     const zle = inR.filter(x => x.flag === "zle").length;
@@ -281,9 +349,9 @@
     const pasekGap = O.avg == null ? null : S.settings.pasek - O.avg;
     const tier = avgTier(O.avg, S.settings.pasek), tkey = `${ui.y0}|${ui.term}`, rose = tierSeen[tkey] != null && tier > tierSeen[tkey];
     tierSeen[tkey] = tier;
-    const head = `<section class="panel sc-head tier-${tier}${rose ? " celebrate" : ""}" aria-label="Podsumowanie">
+    const head = `<section class="panel sc-head tier-${tier}${rose ? " celebrate" : ""}${ui.sandbox ? " sandbox" : ""}" aria-label="Podsumowanie">
         ${tier ? `<span class="sc-tier">${["", "Pasek", "Średnia 5,0+", "Średnia 5,2+"][tier]}</span>` : ""}
-        <div class="sc-big"><span class="sc-avg ${O.avg == null ? "" : gcls(Math.round(O.avg))}">${O.avg == null ? "–" : f2(O.avg)}</span>
+        <div class="sc-big"><span class="sc-avg ${O.avg == null ? "" : gcls(Math.round(O.avg))}" data-od="avg">${O.avg == null ? "–" : f2(O.avg)}</span>
           <span class="sc-of"><strong>Średnia ocen końcowych</strong><br>przewidywana z ${O.counted} ${plural(O.counted, "przedmiotu", "przedmiotów", "przedmiotów")}
           <br>${O.avg == null ? "" : O.pasek ? `<span class="sc-pasek ok">Pasek na świadectwie ✓</span>` : `<span class="sc-pasek">Do paska (${f2(S.settings.pasek)}) brakuje ${f2(pasekGap)}</span>`}</span></div>
         <div class="tiles sc-tiles">
@@ -291,22 +359,59 @@
           <div class="tile"><span class="k">Nie podobają się</span><span class="v">${zle}</span><span class="d">${zle ? `<button type="button" class="btn link" data-scact="tab" data-t="analiza">przeanalizuj ›</button>` : "zaznacz w Analizie"}</span></div>
           <div class="tile"><span class="k">Najlepszy</span><span class="v sc-small">${best ? esc(best.s.name) : "–"}</span><span class="d">${best ? `${f1(best.st.avg)}% · ${best.st.grade}` : ""}</span></div>
           <div class="tile"><span class="k">Najbliższy sprawdzian</span><span class="v sc-small">${next ? esc(sub(next.sid).name) : "–"}</span><span class="d">${next ? `${esc(catName(next.cat))} · ${when(daysBetween(T, next.date))}` : `<button type="button" class="btn link" data-scact="tab" data-t="sprawdziany">dodaj ›</button>`}</span></div>
-        </div></section>`;
+        </div>
+        ${ui.sandbox || !SP() ? "" : `<div class="sc-tools"><button type="button" class="chip" data-scact="tm" aria-pressed="${ui.tm}">Wehikuł czasu</button><button type="button" class="chip" data-scact="sandbox" aria-pressed="false">Co jeśli?</button></div>`}</section>`;
     const empty = O.rows.filter(r => r.st.avg == null);
     const cards = O.rows.filter(r => r.st.avg != null).map(({ s, st }) => {
       const list = subjectGrades(S, s.id, R);
-      const open = list.find(x => x.id === ui.gid);
-      return `<article class="sc-sub${st.avg == null ? " empty" : ""}" data-sid="${s.id}">
-        <div class="sc-subhead"><button type="button" class="sc-name" data-scact="openSub" data-sid="${s.id}">${esc(s.name)}${s.ext ? ` <span class="sc-r" title="rozszerzony">R</span>` : ""}${s.counts ? "" : ` <span class="meta">(nie do średniej)</span>`} <span aria-hidden="true">›</span></button>
-          ${st.grade ? `<span class="sc-gbig ${gcls(st.grade)}" aria-label="przewidywana ocena ${st.grade}">${st.grade}</span>` : ""}
+      const open = list.find(x => x.id === ui.gid), up = ui.levelUp === s.id;
+      const real = list.filter(x => !x.fake).map(x => (x.retake != null ? parts(x, S.settings.retake, false).slice(-1)[0][0] : x.pct));
+      return `<article class="sc-sub bar-${st.grade || 0}${up ? " sc-levelup" : ""}" data-sid="${s.id}">
+        <div class="sc-subhead"><button type="button" class="sc-name" data-scact="openSub" data-sid="${s.id}">${icon(s)}<span>${esc(s.name)}</span>${s.ext ? ` <span class="sc-r" title="rozszerzony">R</span>` : ""}${s.counts ? "" : ` <span class="meta">(nie do średniej)</span>`} <span aria-hidden="true">›</span></button>
+          ${st.grade ? `<span class="sc-ringw">${SP() ? SP().ringSvg(st.avg) : ""}<span class="sc-gbig ${gcls(st.grade)}" aria-label="przewidywana ocena ${st.grade}">${st.grade}</span></span>` : ""}
           <button type="button" class="icon-btn sc-plus" data-scact="add" data-sid="${s.id}" aria-label="Dodaj ocenę: ${esc(s.name)}" ${canWrite() ? "" : "disabled"}>+</button></div>
-        ${st.avg == null ? `<p class="meta">Brak ocen w tym okresie.</p>` : `${meter(st.avg)}<p class="sc-line"><b>${f1(st.avg)}%</b> · ${needTxt(st)} · ${st.n} ${plural(st.n, "ocena", "oceny", "ocen")}</p>
-        <div class="sc-chips">${list.map(chip).join("")}</div>${open ? gradeDetail(open) : ""}`}
+        ${meter(st.avg)}<div class="sc-mid"><p class="sc-line"><b data-od="sub-${s.id}">${f1(st.avg)}%</b> · ${needTxt(st)} · ${st.n} ${plural(st.n, "ocena", "oceny", "ocen")}</p>${SP() && real.length > 1 ? SP().sparkSvg(real) : ""}</div>
+        <div class="sc-chips">${list.map(chip).join("")}</div>${open ? gradeDetail(open) : ""}
       </article>`;
     }).join("");
     const emptyBox = empty.length ? `<section class="panel sc-empty"><h3>Bez ocen ${ui.term === "rok" ? "w tym roku" : "w tym półroczu"}</h3>
         <div class="sc-emptyl">${empty.map(({ s }) => `<span class="sc-ep"><button type="button" class="btn link" data-scact="openSub" data-sid="${s.id}">${esc(s.name)}</button>${s.ext ? ` <span class="sc-r">R</span>` : ""}<button type="button" class="icon-btn sc-plus" data-scact="add" data-sid="${s.id}" aria-label="Dodaj ocenę: ${esc(s.name)}" ${canWrite() ? "" : "disabled"}>+</button></span>`).join("")}</div></section>` : "";
-    return head + `<div class="sc-list">${cards}</div>` + emptyBox + settingsView();
+    return head + (ui.tm && !ui.sandbox && SP() ? tmView(R) : "") + `<div class="sc-list">${cards}</div>` + emptyBox + (ui.sandbox ? "" : settingsView());
+  }
+
+  /* ---------- the time machine: a slider under the term's axis; all averages move to their values on that day ---------- */
+  function tmView(R) {
+    const D = SP().days(R, today()); if (!D.length) return "";
+    if (!ui.tmDay || !D.includes(ui.tmDay)) ui.tmDay = D[D.length - 1];
+    const i = D.indexOf(ui.tmDay), withG = new Set(S.grades.filter(x => inRange(x.date, R)).map(x => x.date));
+    const marks = D.map((d, k) => (withG.has(d) ? `<i style="left:${D.length > 1 ? (k / (D.length - 1) * 100).toFixed(2) : 50}%"></i>` : "")).join("");
+    return `<section class="panel sc-tm" aria-labelledby="scTmT"><div class="row"><h2 id="scTmT">Wehikuł czasu</h2><button type="button" class="btn link" data-scact="tm">Zamknij</button></div>
+      <p class="hint">Przesuń suwak po osi okresu — średnie pokażą, ile wynosiły tamtego dnia. Kropki to dni z nowymi ocenami.</p>
+      <div class="sc-tm-axis"><div class="sc-tm-marks" aria-hidden="true">${marks}</div><input type="range" min="0" max="${D.length - 1}" step="1" value="${i}" data-sctm aria-label="Dzień okresu">
+        <div class="sc-tm-ends"><span>${esc(fmtShort.format(parseDay(D[0])))}</span><span>${esc(fmtShort.format(parseDay(D[D.length - 1])))}</span></div></div>
+      <div id="scTmBody">${tmBody(R)}</div></section>`;
+  }
+  function tmBody(R) {
+    const A = SP().atDay(S, R, ui.tmDay), fin = overview(S, R).rows.filter(r => r.st.avg != null).map(r => r.s.id);
+    const eff = memoOf("eff" + R.start + R.end, () => SP().effects(S, R)), thatDay = eff.filter(e => e.g.date === ui.tmDay);
+    return `<p class="sc-tm-now"><b>${esc(dayTxt(ui.tmDay))}</b> · średnia ocen końcowych <b class="sc-tm-avg" data-od="tm">${A.avg == null ? "–" : f2(A.avg)}</b>${A.pasek ? ` <span class="sc-pasek ok">pasek</span>` : ""}</p>
+      <ul class="sc-tm-rows">${A.rows.filter(r => fin.includes(r.sid)).map(r => `<li><span class="n">${esc(r.name)}</span><span class="sc-tm-bar"><i class="${gcls(r.grade)}" style="width:${r.avg == null ? 0 : Math.max(1, r.avg).toFixed(1)}%"></i></span><b data-od="tm-${r.sid}">${r.avg == null ? "–" : f1(r.avg) + "%"}</b></li>`).join("")}</ul>
+      <div class="sc-tm-day">${thatDay.length ? `<p class="k">Tego dnia</p><ul>${thatDay.map(e => `<li><span class="sc-dot ${gcls(gradeOf(e.g.pct, S.settings.th))}">${gradeOf(e.g.pct, S.settings.th)}</span> <b>${esc(sub(e.g.sid).name)}</b> · <span>${esc(catName(e.g.cat))}</span> ${pctTxt(e.g.pct)} → <span class="${e.dSub > 0 ? "sc-up" : e.dSub < 0 ? "sc-down" : ""}">${e.dSub == null ? "pierwsza ocena" : `${e.dSub > 0 ? "+" : ""}${f1(e.dSub)} pkt średniej`}</span></li>`).join("")}</ul>` : `<p class="meta">Tego dnia nie było nowych ocen.</p>`}</div>`;
+  }
+
+  /* ---------- the sandbox ("co jeśli"): made-up grades, live averages; NOTHING is saved; one tap leaves ---------- */
+  function sandboxView(R, real) {
+    const B = overview(real, R), A = overview(S, R), sb = ui.sb;
+    if (!sb.sid || !sub(sb.sid)) sb.sid = S.subjects[0].id;
+    const kinds = CATS.filter(c => ["pk", "spr", "kart", "odp"].includes(c.id));
+    return `<section class="panel sc-sb" aria-labelledby="scSbT"><div class="row"><h2 id="scSbT">Co jeśli?</h2><button type="button" class="btn primary" data-scact="sandbox">Wyjdź</button></div>
+      <p class="hint">Dorzuć wymyślone oceny — średnie i pasek zmieniają się na żywo. Nic się nie zapisuje.</p>
+      <div class="sc-sb-form"><select id="scSbSid" aria-label="Przedmiot">${S.subjects.map(s => `<option value="${s.id}"${s.id === sb.sid ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select>
+        <label class="sc-sb-pct"><input type="range" id="scSbPct" min="0" max="100" step="1" value="${sb.pct}" aria-label="Wynik w procentach"><output id="scSbOut">${pctTxt(sb.pct)} → ${gradeOf(sb.pct, S.settings.th)}</output></label>
+        <div class="sc-cats">${kinds.map(c => `<button type="button" class="chip" data-scact="sbCat" data-c="${c.id}" aria-pressed="${sb.cat === c.id}">${esc(c.name)}</button>`).join("")}</div>
+        <button type="button" class="btn" data-scact="sbAdd">+ Dorzuć ocenę</button></div>
+      <p class="sc-sb-res">Średnia ocen końcowych: <b>${B.avg == null ? "–" : f2(B.avg)}</b> → <b class="sc-sb-new" data-od="sb">${A.avg == null ? "–" : f2(A.avg)}</b>${A.pasek ? ` <span class="sc-pasek ok">pasek ✓</span>` : A.avg != null ? ` <span class="meta">do paska brakuje ${f2(S.settings.pasek - A.avg)}</span>` : ""}</p>
+      ${ui.sandbox.length ? `<p class="meta">Wymyślone oceny: ${ui.sandbox.length} · stuknij wymyśloną ocenę w przedmiocie, żeby ją zabrać.</p>` : ""}</section>`;
   }
 
   function subjectView(s, R) {
@@ -324,7 +429,7 @@
     const open = list.find(x => x.id === ui.gid);
     return `<div class="row"><button type="button" class="btn link" data-scact="back">‹ Wszystkie przedmioty</button></div>
       <section class="panel sc-detail">
-        <div class="sc-subhead"><h2>${esc(s.name)}${s.ext ? ` <span class="sc-r">R</span>` : ""}</h2>${st.grade ? `<span class="sc-gbig ${gcls(st.grade)}">${st.grade}</span>` : ""}</div>
+        <div class="sc-subhead"><h2>${icon(s, entering)}<span>${esc(s.name)}</span>${s.ext ? ` <span class="sc-r">R</span>` : ""}</h2>${st.grade ? `<span class="sc-ringw">${SP() ? SP().ringSvg(st.avg, 52) : ""}<span class="sc-gbig ${gcls(st.grade)}">${st.grade}</span></span>` : ""}</div>
         ${st.avg == null ? `<p class="meta">Brak ocen w tym okresie.</p>` : `${meter(st.avg)}<p class="sc-line"><b>${f1(st.avg)}%</b> · przewidywana ocena ${st.grade} (${GRADE_NAMES[st.grade]}) · ${needTxt(st)}</p>`}
         <div class="sc-chips">${list.map(chip).join("")}</div>${open ? gradeDetail(open) : ""}
         <div class="actions"><button type="button" class="btn primary" data-scact="add" data-sid="${s.id}" ${canWrite() ? "" : "disabled"}>+ Dodaj ocenę</button></div>
@@ -336,6 +441,7 @@
         <ul class="sc-calcl">${calc}</ul>
         ${tests.length ? `<p class="meta">Zapowiedziane: ${tests.map(t => `${esc(catName(t.cat))} ${when(daysBetween(T, t.date))}${t.topic ? ` (${esc(t.topic)})` : ""}`).join(", ")}.</p>` : ""}
       </section>
+      ${PH() && PH().forSubject && PH().forSubject(s.id).length ? `<section class="panel sc-gal"><h2>Zdjęcia prac</h2><p class="hint">Zdjęcia są tylko w tym telefonie i w kopii zapasowej. Dodasz je w szczegółach oceny.</p>${PH().thumbs(PH().forSubject(s.id))}</section>` : ""}
       ${list.length ? `<section class="panel"><h2>Oceny w czasie</h2><p class="hint">Punkty to oceny (wynik w %), linia to średnia po każdej ocenie. Poziome kreski to progi ocen.</p><div class="chart"><canvas id="scSubChart" aria-label="Wykres ocen z przedmiotu ${esc(s.name)}"></canvas></div></section>
       <section class="panel"><h2>Wszystkie oceny</h2><div class="tablewrap"><table class="sc-table"><thead><tr><th>Data</th><th>Wynik</th><th>Waga</th><th>Rodzaj</th><th>Opis</th></tr></thead><tbody>
         ${list.slice().reverse().map(x => `<tr class="${x.flag ? "f-" + x.flag : ""}"><td>${esc(fmtShort.format(parseDay(x.date)))}</td><td><span class="sc-dot ${gcls(gradeOf(x.pct, S.settings.th))}">${gradeOf(x.pct, S.settings.th)}</span> ${pctTxt(x.pct)}${x.retake != null ? ` → ${pctTxt(x.retake)}` : ""}</td><td>${x.w}</td><td>${esc(catName(x.cat))}</td><td>${esc(x.desc)}</td></tr>`).join("")}
@@ -351,7 +457,7 @@
     const planned = inR.filter(x => x.flag === "zle" && x.plan != null).length;
     const filt = { all: () => true, none: x => !x.flag, zle: x => x.flag === "zle", ok: x => x.flag === "ok" }[ui.anFilter] || (() => true);
     const groups = S.subjects.map(s => ({ s, list: subjectGrades(S, s.id, R) })).filter(gp => gp.list.length);
-    return `<section class="panel sc-an-head">
+    return forecastView(R) + kindsView(R) + `<section class="panel sc-an-head">
         <h2>Analiza ocen</h2>
         <p class="hint">Przejdź przez oceny i zaznacz: <b>✓ okej</b> albo <b>✗ nie podoba mi się</b>. Przy tych drugich ustaw, na ile chcesz je poprawić — od razu zobaczysz, co to zmieni w średniej i w ocenie na koniec. To tylko plan: prawdziwe oceny się nie zmieniają.</p>
         <div class="tiles sc-tiles">
@@ -390,11 +496,55 @@
         </section>`; }).join("") || `<p class="meta">Brak ocen w tym okresie.</p>`}`;
   }
 
+  /* ---------- chances (the simulation), the certificate forecast, kinds of grades ---------- */
+  function forecastView(R) {
+    if (!SP()) return "";
+    const T = today(), ch = memoOf("ch" + R.start + R.end + T, () => SP().chances(S, R, T, { runs: 1000, seed: 1 }));
+    const certSec = certView(R, ch);
+    if (!ch.enough) return `<section class="panel sc-ch"><h2>Szanse na koniec</h2><p class="meta">${esc(ch.why)} Uczciwie: przy tak małej liczbie ocen każdy procent byłby zgadywaniem.</p></section>` + certSec;
+    const O = ch.overall, done = ch.remaining === 0;
+    const list = ch.subjects.filter(x => x.p).sort((a, b) => a.s.name.localeCompare(b.s.name, "pl")).map(x => `<li${x.few ? ' class="few"' : ""}><span class="n">${esc(x.s.name)}</span>
+        <span class="sc-dist" aria-hidden="true">${x.p.map((v, k) => (k && v >= 0.005 ? `<i class="g-${k}" style="flex:${v.toFixed(3)}"></i>` : "")).join("")}</span>
+        <span class="v">na ${x.target}: <b data-od="ch-${x.s.id}">${x.chance}%</b>${x.few ? ` <span class="sc-few">mało ocen</span>` : ""}</span></li>`).join("");
+    return `<section class="panel sc-ch" aria-labelledby="scChT"><h2 id="scChT">Szanse na koniec</h2>
+      <p class="hint">${done ? "Okres się skończył — oceny są już pewne." : `Rytm ${ch.runs} razy przeliczył resztę okresu (${ch.remaining} ${plural(ch.remaining, "dzień", "dni", "dni")}) z twoich wyników: średnich, rozrzutu i tego, ile ocen zwykle wpada do końca.`}</p>
+      <div class="tiles sc-tiles"><div class="tile"><span class="k">Szansa na pasek</span><span class="v" data-od="chp">${O.pasek}%</span></div>
+        <div class="tile"><span class="k">Szansa na średnią 5,0</span><span class="v" data-od="ch5">${O.five}%</span></div>
+        <div class="tile"><span class="k">Najpewniejsza średnia</span><span class="v">${f2(O.q50)}</span><span class="d">połowa scenariuszy: ${f2(O.q25)}–${f2(O.q75)}</span></div></div>
+      ${done ? "" : `<div class="sc-fanw">${SP().fanSvg(ch.fan, ch.now)}</div><p class="meta sc-fan-leg"><i class="l-in"></i> połowa scenariuszy <i class="l-out"></i> 9 na 10 <i class="l-mid"></i> środkowy</p>`}
+      <h3>Przedmioty</h3><p class="hint">Kolory to szanse na każdą ocenę na koniec (od czerwonej 1 do złotej 6).</p><ul class="sc-chl">${list}</ul></section>` + certSec;
+  }
+  const certSeen = {};
+  function certView(R, ch) {
+    const C = SP().certificate(S, R, ch && ch.enough ? ch : null); if (!C.rows.length) return "";
+    const key = `${R.start}`, fresh = C.pasek && certSeen[key] === false; certSeen[key] = C.pasek;
+    return `<section class="panel sc-cert${C.pasek ? " has-pasek" : ""}${fresh || (C.pasek && entering) ? " draw" : ""}" aria-labelledby="scCertT">
+      <h2 id="scCertT">Prognoza świadectwa</h2><p class="hint">Przewidywane oceny na koniec — karta Rytmu, nie wzór świadectwa.</p>
+      <ul class="sc-cert-l">${C.rows.map(r => `<li><span class="n">${esc(r.s.name)}</span><span class="g">${GRADE_NAMES[r.grade]}</span><span class="sc-dot ${gcls(r.grade)}">${r.grade}</span></li>`).join("")}</ul>
+      <div class="sc-cert-foot"><span>Średnia</span><b data-od="cert">${f2(C.avg)}</b></div>
+      ${C.pasek ? `<div class="sc-cert-p"><svg viewBox="0 0 220 26" aria-hidden="true"><rect class="w" x="1" y="1" width="218" height="12" rx="2"/><rect class="r" x="1" y="13" width="218" height="12" rx="2"/></svg><span>Pasek na świadectwie</span></div>` : `<p class="meta">Do paska (${f2(S.settings.pasek)}) brakuje ${f2(S.settings.pasek - C.avg)}.</p>`}</section>`;
+  }
+  const KIND_FROM = { pk: "z prac klasowych", spr: "ze sprawdzianów", kart: "z kartkówek", odp: "z odpowiedzi", lek: "z prac na lekcji", prez: "z prezentacji", proj: "z projektów", dom: "z prac domowych", akt: "z aktywności", inne: "z innych ocen" };
+  function kindsView(R) {
+    if (!SP()) return "";
+    const K = SP().byKind(S, R); if (!K.kinds.length) return "";
+    return `<section class="panel sc-kinds" aria-labelledby="scKT"><h2 id="scKT">Jak mi idą rodzaje ocen</h2><p class="hint">Średni wynik w % według rodzaju (bez wag), ze wszystkich przedmiotów.</p>
+      <ul class="sc-kl">${K.kinds.map(k => `<li><span class="n">${esc(k.name)}</span><span class="sc-kbar"><i class="${gcls(gradeOf(k.avg, S.settings.th))}" style="width:${Math.max(1, k.avg)}%"></i></span><b>${pctTxt(k.avg)}</b><small>${k.n}×</small></li>`).join("")}</ul>
+      ${K.tips.length ? `<ul class="sc-tips">${K.tips.slice(0, 5).map(t => `<li><b>${esc(t.s.name)}</b>: <span>${KIND_FROM[t.low]}</span> <span>średnio ${Math.round(t.d)} p.p. mniej niż</span> <span>${KIND_FROM[t.high]}</span>.</li>`).join("")}</ul>`
+        : `<p class="meta">Porównanie w przedmiocie pojawi się, gdy będą w nim co najmniej 2 oceny z dwóch różnych rodzajów.</p>`}</section>`;
+  }
+
   function chartsView(R) {
     const withGrades = S.subjects.filter(s => subjectGrades(S, s.id, R).length);
     if (!withGrades.length) return `<section class="panel"><h2>Wykresy</h2><p class="meta">Dodaj oceny, a pojawią się tu wykresy.</p></section>`;
     if (!ui.chartSid || !withGrades.some(s => s.id === ui.chartSid)) ui.chartSid = withGrades[0].id;
-    return `<section class="panel"><h2>Średnia z przedmiotów</h2><p class="hint">Średnia ważona w %, od najlepszej. Pionowe kreski to progi ocen 2–6.</p>
+    const rd = SP() ? SP().radar(S, ui.y0) : [], hm = SP() ? SP().heatmap(S, ui.y0) : null;
+    const radarSec = `<section class="panel sc-rad" aria-labelledby="scRadT"><h2 id="scRadT">Radar przedmiotów</h2><p class="hint">Średnia w % z każdego przedmiotu, I i II półrocze nałożone na siebie. Dalej od środka = lepiej.</p>
+        ${rd.length >= 3 ? `<div class="sc-radw">${SP().radarSvg(rd)}</div><p class="sc-leg"><i class="l-I"></i> I półrocze <i class="l-II"></i> II półrocze</p>` : `<p class="meta">Radar pojawi się, gdy oceny będą z co najmniej 3 przedmiotów.</p>`}</section>`;
+    const heatSec = hm && hm.rows.length ? `<section class="panel sc-heat" aria-labelledby="scHmT"><h2 id="scHmT">Mapa cieplna ocen</h2><p class="hint">Przedmioty × miesiące roku szkolnego; kolor to średnia z miesiąca.</p>
+        <div class="tablewrap"><table class="sc-hm"><thead><tr><th></th>${hm.months.map(m => `<th>${m.name}</th>`).join("")}</tr></thead><tbody>
+        ${hm.rows.map(r => `<tr><th>${esc(r.s.name)}</th>${r.cells.map((c, i) => c ? `<td class="${gcls(c.grade)}" style="--i:${i}" title="${esc(`${r.s.name}, ${hm.months[i].name}: ${pctTxt(c.avg)} (${c.n})`)}"><span>${c.grade}</span></td>` : `<td class="none"></td>`).join("")}</tr>`).join("")}</tbody></table></div></section>` : "";
+    return radarSec + heatSec + `<section class="panel"><h2>Średnia z przedmiotów</h2><p class="hint">Średnia ważona w %, od najlepszej. Pionowe kreski to progi ocen 2–6.</p>
         <div class="chart sc-tall" style="height:${Math.max(160, withGrades.length * 30 + 40)}px"><canvas id="scBars" aria-label="Średnia z przedmiotów"></canvas></div></section>
       <section class="panel"><div class="row"><h2>Oceny w czasie</h2>
         <select id="scChartSid" aria-label="Przedmiot">${withGrades.map(s => `<option value="${s.id}"${s.id === ui.chartSid ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
@@ -419,7 +569,13 @@
         <span class="sc-tbtns"><button type="button" class="btn" data-scact="editTest" data-tid="${t.id}" ${dis}>Edytuj</button></span></li>`;
     const past = t => { const x = t.gid ? gradeById(t.gid) : null, shown = x ? (t.retake && x.retake != null ? x.retake : x.pct) : null;
       return `<li><span class="sc-rwhen">${esc(fmtShort.format(parseDay(t.date)))}</span><span class="sc-rtxt">${info(t).replace("<br>", " · ")}${shown != null ? ` · <span class="sc-dot ${gcls(gradeOf(shown, S.settings.th))}">${gradeOf(shown, S.settings.th)}</span> ${pctTxt(shown)}` : ""}</span></li>`; };
-    return `<section class="panel"><div class="row"><h2>Zapowiedziane</h2><button type="button" class="btn primary" data-scact="addTest" ${dis}>+ Zapowiedz</button></div>
+    const ev = P && P.events ? (() => { try { return P.events() || []; } catch (e) { return []; } })() : [];
+    const W = SP() ? SP().heavyWeeks(S.tests, ev, T, 8) : [];
+    const LV = ["luźno", "trochę", "sporo", "ciężko"];
+    const weeks = W.length ? `<section class="panel sc-weeks" aria-labelledby="scWkT"><h2 id="scWkT">Ciężkie tygodnie</h2><p class="hint">Najbliższe 8 tygodni: zapowiedziane sprawdziany i kartkówki oraz zawody. Czerwony = dużo naraz.</p>
+        <ol class="sc-wk">${W.map(w => `<li class="lv-${w.level}" title="${esc(LV[w.level])}"><span class="d">${esc(fmtShort.format(parseDay(w.start)))}</span><b>${w.tests.length}</b><small>${w.tests.length ? plural(w.tests.length, "test", "testy", "testów") : "–"}${w.events.length ? ` · zawody${w.events.length > 1 ? ` ×${w.events.length}` : ""}` : ""}</small></li>`).join("")}</ol>
+        ${W.filter(w => w.level === 3).map(w => `<p class="sc-heavy"><span>Od ${esc(fmtShort.format(parseDay(w.start)))}:</span> ${w.tests.map(t => `<span>${esc(sub(t.sid) ? sub(t.sid).name : "?")}</span> (<span>${esc(catName(t.cat).toLowerCase())}</span>)`).join(", ")}${w.events.length ? ", <span>zawody</span>" : ""}.</p>`).join("")}</section>` : "";
+    return weeks + `<section class="panel"><div class="row"><h2>Zapowiedziane</h2><button type="button" class="btn primary" data-scact="addTest" ${dis}>+ Zapowiedz</button></div>
         ${recent.length ? `<details class="sc-recent"><summary>Ostatnie <span class="meta">· ${recent.length}</span></summary><ul class="sc-done">${recent.map(past).join("")}</ul></details>` : ""}
         ${groups.length ? groups.map(G => `<div class="sc-tgroup"><h3 class="sc-tgh">${esc(G.label)}</h3><ul class="sc-tests">${G.items.map(row).join("")}</ul></div>`).join("") : `<p class="meta">Nic nie jest zapowiedziane. Dodaj sprawdzian albo kartkówkę — zobaczysz, ile musisz dostać na wybraną ocenę.</p>`}</section>`;
   }
@@ -516,7 +672,11 @@
       if (d.tid) { const t = next.tests.find(x => x.id === d.tid); if (t) t.gid = rec.id; }
       const prev = exportState(); closeSheet();
       if (!old) { ui.gid = rec.id; if (!inRange(rec.date, curRange())) { ui.y0 = schoolYearOf(rec.date); ui.term = termOf(rec.date, S.settings.semEnd); } }
-      save(next, `${old ? "Zapisano zmiany" : "Dodano ocenę"}: ${sub(rec.sid).name} — ${pctTxt(pct)} → ${gradeOf(pct, S.settings.th)}.`, prev);
+      const R0 = curRange(), g0 = stats(subjectGrades(S, rec.sid, R0), S.settings).grade, p0 = overview(S, R0).pasek;
+      const g1 = stats(subjectGrades(normalize(next), rec.sid, R0), S.settings).grade;
+      if (!old) { ui.justAdded = rec.id; if (g0 && g1 > g0) ui.levelUp = rec.sid; }
+      save(next, `${old ? "Zapisano zmiany" : "Dodano ocenę"}: ${sub(rec.sid).name} — ${pctTxt(pct)} → ${gradeOf(pct, S.settings.th)}.`, prev,
+        () => { if (!p0 && overview(S, curRange()).pasek && g.RytmConfetti && !still()) try { g.RytmConfetti.burst(); } catch (e) {} });
     } else if (sh.mode === "retakePick") {
       const pct = parsePct(d.pct);
       if (pct == null) return err("Wpisz wynik poprawy od 0 do 100%.");
@@ -582,8 +742,8 @@
       save(next, null, prev);
     };
     if (a === "chip") { ui.gid = ui.gid === b.dataset.gid ? null : b.dataset.gid; render(); const d = $("scGdet"); if (d && d.scrollIntoView) d.scrollIntoView({ block: "nearest" }); }
-    else if (a === "openSub") { ui.sid = b.dataset.sid; ui.gid = null; render(); try { g.scrollTo({ top: 0 }); } catch (x) {} }
-    else if (a === "back") { ui.sid = null; ui.gid = null; render(); }
+    else if (a === "openSub") { ui.sid = b.dataset.sid; ui.gid = null; ui.enter = true; render(); try { g.scrollTo({ top: 0 }); } catch (x) {} }
+    else if (a === "back") { ui.sid = null; ui.gid = null; ui.enter = true; render(); }
     else if (a === "add") openSheet("grade", newGradeData(b.dataset.sid));
     else if (a === "edit") { const x = gradeById(b.dataset.gid); openSheet("grade", { id: x.id, sid: x.sid, pct: String(x.pct).replace(".", ","), cat: x.cat, w: x.w, desc: x.desc, date: x.date }); }
     else if (a === "retake") { const x = gradeById(b.dataset.gid); openSheet("retake", { gid: x.id, pct: x.retake == null ? "" : String(x.retake).replace(".", ",") }); }
@@ -591,6 +751,11 @@
     else if (a === "term") { ui.term = b.dataset.t; ui.gid = null; render(); }
     else if (a === "yprev" || a === "ynext") { ui.y0 += a === "ynext" ? 1 : -1; ui.gid = null; render(); }
     else if (a === "tab") showTab(b.dataset.t);
+    else if (a === "tm") { ui.tm = !ui.tm; ui.tmDay = null; render(); }
+    else if (a === "sandbox") { ui.sandbox = ui.sandbox ? null : []; ui.tm = false; ui.gid = null; render(); try { g.scrollTo({ top: 0 }); } catch (x) {} }
+    else if (a === "sbCat") { ui.sb.cat = b.dataset.c; render(); }
+    else if (a === "sbAdd") { if (!ui.sandbox) return; ui.sandbox = ui.sandbox.concat([{ sid: ui.sb.sid, pct: ui.sb.pct, cat: ui.sb.cat, w: S.settings.catW[ui.sb.cat] }]); ui.justAdded = "sb" + (ui.sandbox.length - 1); render(); }
+    else if (a === "sbDel") { if (!ui.sandbox) return; ui.sandbox = ui.sandbox.filter((_, i) => i !== +b.dataset.i); render(); }
     else if (a === "anf") { ui.anFilter = b.dataset.f; render(); }
     else if (a === "target") { const prev = exportState(), next = exportState(), s = next.subjects.find(x => x.id === ui.sid); s.target = +b.dataset.n; save(next, null, prev); }
     else if (a === "addTest") openSheet("test", { id: null, sid: ui.sid || S.subjects[0].id, date: addDays(today(), 7), cat: "spr", w: S.settings.catW.spr, topic: "" });
@@ -614,6 +779,8 @@
   function onChange(e) {
     const t = e.target;
     if (t.id === "scChartSid") { ui.chartSid = t.value; render(); return; }
+    if (t.id === "scSbSid") { ui.sb.sid = t.value; return; }
+    if (t.id === "scSbPct" || t.dataset.sctm != null || t.dataset.phadd != null) return;
     if (t.dataset.scplan) {
       const prev = exportState(), next = exportState(), x = next.grades.find(y => y.id === t.dataset.scplan); x.plan = r1(+t.value);
       save(next, null, prev); return;
@@ -630,14 +797,51 @@
   }
   // the plan slider: the result line follows the finger; the plan is saved when the slider is let go (change)
   function onInput(e) {
-    const t = e.target; if (!t.dataset.scplan) return;
+    const t = e.target;
+    if (t.id === "scSbPct") { ui.sb.pct = +t.value; const o = $("scSbOut"); if (o) o.textContent = `${pctTxt(ui.sb.pct)} → ${gradeOf(ui.sb.pct, S.settings.th)}`; return; }
+    if (t.dataset.sctm != null) { const D = SP().days(curRange(), today()); ui.tmDay = D[+t.value] || ui.tmDay; const b = $("scTmBody"); if (b) tmMove(b, curRange()); return; }
+    if (!t.dataset.scplan) return;
     const x = gradeById(t.dataset.scplan), v = +t.value, list = subjectGrades(S, x.sid, curRange());
     const st = stats(list, S.settings), one = stats(list.map(y => (y.id === x.id ? Object.assign({}, y, { retake: v }) : y)), S.settings);
     const o = doc.querySelector(`[data-scout="${x.id}"]`), r = doc.querySelector(`[data-scres="${x.id}"]`);
     if (o) o.textContent = `${pctTxt(v)} → ${gradeOf(v, S.settings.th)}`;
     if (r) r.textContent = `średnia z przedmiotu: ${f1(st.avg)}% → ${f1(one.avg)}%, ocena ${st.grade} → ${one.grade}`;
   }
-  function showTab(t) { ui.tab = TABS.includes(t) ? t : "przedmioty"; ui.gid = null; if (t !== "przedmioty") ui.sid = null; render(); try { g.scrollTo({ top: 0 }); } catch (x) {} }
+  // the time machine moves in place: the bars glide to their new widths, the numbers roll
+  function tmMove(box, R) {
+    const fresh = doc.createElement("div"); fresh.innerHTML = tmBody(R);
+    const oldBars = box.querySelectorAll(".sc-tm-bar i"), newBars = fresh.querySelectorAll(".sc-tm-bar i");
+    if (oldBars.length !== newBars.length || !box.querySelector(".sc-tm-now")) { box.innerHTML = fresh.innerHTML; odometers(box); return; }
+    newBars.forEach((n, i) => { oldBars[i].className = n.className; oldBars[i].style.width = n.style.width; });
+    box.querySelectorAll("[data-od]").forEach(el => { const n = fresh.querySelector(`[data-od="${el.dataset.od}"]`); if (n && n.textContent !== el.textContent) el.textContent = n.textContent; });
+    const nowEl = box.querySelector(".sc-tm-now"), nn = fresh.querySelector(".sc-tm-now");
+    nowEl.firstElementChild.textContent = nn.firstElementChild.textContent;
+    if (!!nowEl.querySelector(".sc-pasek") !== !!nn.querySelector(".sc-pasek")) { nowEl.innerHTML = nn.innerHTML; }
+    box.querySelector(".sc-tm-day").innerHTML = fresh.querySelector(".sc-tm-day").innerHTML;
+    odometers(box);
+  }
+  function showTab(t) { ui.tab = TABS.includes(t) ? t : "przedmioty"; ui.gid = null; ui.enter = true; if (t !== "przedmioty") ui.sid = null; render(); try { g.scrollTo({ top: 0 }); } catch (x) {} }
+  // swiping sideways on the content changes the tab (not on sliders, maps, tables or anything that scrolls sideways)
+  let swipe = null;
+  function swipeStart(e) { const t = e.touches && e.touches[0]; if (!t || e.touches.length > 1 || ui.sheet || (e.target.closest && e.target.closest("input,select,textarea,.tablewrap,.sc-chips,.sc-tm-axis,.ph-row,.sc-fanw,.sctabs"))) { swipe = null; return; } swipe = { x: t.clientX, y: t.clientY, t: Date.now() }; }
+  function swipeEnd(e) {
+    const t = e.changedTouches && e.changedTouches[0]; if (!swipe || !t) return;
+    const dx = t.clientX - swipe.x, dy = t.clientY - swipe.y, quick = Date.now() - swipe.t < 700; swipe = null;
+    if (!quick || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+    const i = TABS.indexOf(ui.tab), j = i + (dx < 0 ? 1 : -1); if (j < 0 || j >= TABS.length) return;
+    showTab(TABS[j]); if (P && P.onTab) try { P.onTab(TABS[j]); } catch (x) {}
+  }
+  // the big average shrinks into the small one in the sticky bar while scrolling down (like Apple's large titles)
+  let scrollQueued = false;
+  function onScroll() {
+    if (scrollQueued) return; scrollQueued = true;
+    (g.requestAnimationFrame || (f => setTimeout(f, 16)))(() => {
+      scrollQueued = false; const vs = $("v-school"); if (!vs || vs.hidden) return;
+      const big = doc.querySelector("#scRoot .sc-big"); if (!big) { vs.style.setProperty("--sc-k", "1"); return; }
+      const top = big.getBoundingClientRect().top, k = Math.max(0, Math.min(1, (110 - top) / 110));
+      vs.style.setProperty("--sc-k", k.toFixed(3));
+    });
+  }
 
   /* ---------- charts (Chart.js, local copy) ---------- */
   const css = n => getComputedStyle(doc.documentElement).getPropertyValue(n).trim();
@@ -653,7 +857,7 @@
     });
     ctx.restore(); } });
   function newChart(id, cfg) { const el = $(id); if (!el || !g.Chart) return null; const c = new g.Chart(el, cfg); charts.push(c); return c; }
-  const baseOpts = () => ({ responsive: true, maintainAspectRatio: false, animation: false,
+  const baseOpts = () => ({ responsive: true, maintainAspectRatio: false, animation: entering ? { duration: 700, easing: "easeOutQuart" } : false,
     plugins: { legend: { display: false }, tooltip: { displayColors: false } },
     scales: {} });
   function axis(o) { return Object.assign({ grid: { color: css("--line") }, ticks: { color: css("--muted") }, border: { color: css("--line") } }, o); }
@@ -708,6 +912,12 @@
     });
     root.addEventListener("toggle", e => { if (e.target.id === "scSet") ui.setOpen = e.target.open; }, true);
     for (const t of TABS) { const b = $("sct-" + t); if (b) b.addEventListener("click", () => { showTab(t); if (P && P.onTab) try { P.onTab(t); } catch (e) {} }); }
+    const nav = $("sct-przedmioty") && $("sct-przedmioty").parentNode;
+    if (nav && !nav.querySelector(".sc-pill")) { const pill = doc.createElement("span"); pill.className = "sc-pill"; pill.setAttribute("aria-hidden", "true"); nav.insertBefore(pill, nav.firstChild); }
+    const vs = $("v-school");
+    if (vs) { vs.addEventListener("touchstart", swipeStart, { passive: true }); vs.addEventListener("touchend", swipeEnd, { passive: true }); }
+    g.addEventListener("scroll", onScroll, { passive: true });
+    g.addEventListener("resize", movePill);
     if ($("scAdd")) $("scAdd").addEventListener("click", () => { if (canWrite()) openSheet("grade", newGradeData()); });
     const sh = $("scSheet");
     if (sh) {
@@ -734,7 +944,7 @@
   // tests only: a fixed "now"
   function setClock(fn) { now = fn || (() => new Date()); ui.y0 = null; ui.term = null; }
 
-  const api = Object.assign({}, core, { attach, render, mount, exportState, setClock, showTab, ui, saveTest, deleteTest, canWrite });
+  const api = Object.assign({}, core, { attach, render, mount, exportState, setClock, showTab, ui, saveTest, deleteTest, canWrite, icon, iconKey, odometers, onScroll });
   Object.defineProperty(api, "state", { get: exportState, enumerable: true });
   g.RytmSchool = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
