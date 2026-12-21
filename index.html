@@ -368,9 +368,12 @@ i.off{background:transparent!important;box-shadow:none}
 :is(.sc-chip,.sc-gbig,.sc-dot,.sc-fill).g-4{background:var(--g4-bg);color:var(--g4-fg)}
 :is(.sc-chip,.sc-gbig,.sc-dot,.sc-fill).g-5{background:var(--g5-bg);color:var(--g5-fg)}
 :is(.sc-chip,.sc-gbig,.sc-dot,.sc-fill).g-6{background:linear-gradient(150deg,var(--gold-a) 0%,var(--gold-b) 38%,var(--gold-c) 70%,var(--gold-d) 100%);color:var(--gold-ink)}
-.sc-chip.g-6,.sc-gbig.g-6{overflow:hidden;border-color:var(--gold-edge)}
-.sc-gbig.g-6::after,.sc-chip.g-6::before{content:"";position:absolute;top:-40%;left:-70%;width:40%;height:180%;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.85),rgba(255,255,255,0));transform:skewX(-20deg);animation:fr-shine 3.6s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.sc-gbig.g-6::after,.sc-chip.g-6::before{animation:none;opacity:0}}
+.sc-gbig.g-6{overflow:hidden;border-color:var(--gold-edge)}
+/* a 6 among the grades: the shine is part of the background (no clipping), so the like/dislike dot can stick out like on the others */
+.sc-chip.g-6{border-color:var(--gold-edge);background:linear-gradient(100deg,rgba(255,255,255,0) 40%,rgba(255,255,255,.85) 50%,rgba(255,255,255,0) 60%) no-repeat,linear-gradient(150deg,var(--gold-a) 0%,var(--gold-b) 38%,var(--gold-c) 70%,var(--gold-d) 100%);background-size:300% 100%,100% 100%;background-position:130% 0,0 0;animation:sc-chip-shine 3.6s ease-in-out infinite}
+@keyframes sc-chip-shine{0%{background-position:130% 0,0 0}45%,100%{background-position:-30% 0,0 0}}
+.sc-gbig.g-6::after{content:"";position:absolute;top:-40%;left:-70%;width:40%;height:180%;pointer-events:none;background:linear-gradient(100deg,rgba(255,255,255,0),rgba(255,255,255,.85),rgba(255,255,255,0));transform:skewX(-20deg);animation:fr-shine 3.6s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.sc-gbig.g-6::after{animation:none;opacity:0}.sc-chip.g-6{animation:none;background-position:130% 0,0 0}}
 .g-1-t{color:var(--bad)}
 #scRoot{display:flex;flex-direction:column;gap:14px}
 .sctabs .tab{font-size:1rem;padding:8px 2px}
