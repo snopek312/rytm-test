@@ -4,6 +4,8 @@
 //   Zawody            — counts as a training attended (shining gold); also on a day off (then as an extra training)
 //   Trening odwołany  — the training did not take place: not counted at all (neither an absence nor a skip)
 //   Choroba, Wyjazd   — skipped: not counted in the attendance, shown as "pominięte"
+//   Lekarz, Szkoła    — not my fault (a doctor's visit; an olympiad, a contest, an exam): like a cancelled training,
+//                       not counted at all; a Szkoła day also shows in Szkoła → Ciężkie tygodnie (22.12.2026)
 //   Nie byłem         — an absence marked by hand (also on a day not known yet, or a swim that was not the training)
 //   Byłem (bez zegarka) — a training attended without the watch (no swim in the data): counts as present (18.10.2026)
 // A day marked by hand wins over a swim the watch recorded that day: the swim is listed, but not counted.
@@ -23,11 +25,14 @@
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
   const DEFAULT_DAYS = [1, 2, 3, 4, 5, 6];
   const MORNING_BEFORE = 12;                 // a training that starts before 12:00 is a morning one
-  const REASONS = ["Trening odwołany", "Zawody", "Choroba", "Wyjazd"];      // the saved values
-  const MARK_ORDER = ["Zawody", "Trening odwołany", "Choroba", "Wyjazd"];  // the order of the buttons
+  const REASONS = ["Trening odwołany", "Zawody", "Choroba", "Wyjazd", "Lekarz", "Szkoła"];      // the saved values
+  const MARK_ORDER = ["Zawody", "Trening odwołany", "Lekarz", "Szkoła", "Choroba", "Wyjazd"];  // the order of the buttons
   // each mark: status of the day, css class and the short label in the calendar
   const KINDS = { "Trening odwołany": { cls: "odw", label: "odw.", s: "odwolany" }, "Zawody": { cls: "zaw", label: "zaw.", s: "zawody" },
-    "Choroba": { cls: "chor", label: "chor.", s: "pominiety" }, "Wyjazd": { cls: "wyj", label: "wyj.", s: "pominiety" } };
+    "Choroba": { cls: "chor", label: "chor.", s: "pominiety" }, "Wyjazd": { cls: "wyj", label: "wyj.", s: "pominiety" },
+    "Lekarz": { cls: "lek", label: "lek.", s: "odwolany" }, "Szkoła": { cls: "szk", label: "szk.", s: "odwolany" } };
+  // what the "not counted at all" marks say about the day
+  const CALLOFF_TXT = { "Trening odwołany": "trening odwołany", "Lekarz": "u lekarza", "Szkoła": "szkoła — olimpiada, konkurs albo egzamin" };
   const kindOf = reason => KINDS[reason] || { cls: "inne", label: "pom.", s: "pominiety" };
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const pad = n => String(n).padStart(2, "0");
@@ -232,7 +237,7 @@
   }
   function cellAria(c) {
     const d = parseDay(c.k);
-    let s = `${fmtDay.format(d)}: ${LABEL[c.s]}`;
+    let s = `${fmtDay.format(d)}: ${c.s === "odwolany" && c.reason && c.reason !== "Trening odwołany" ? `${CALLOFF_TXT[c.reason] || c.reason.toLowerCase()}, nie liczy się` : LABEL[c.s]}`;
     if (c.s === "obecny") s += (c.manual ? ", zaznaczone ręcznie (bez zegarka)" : ", " + c.tr.map(t => SLOT[t.slot]).join(" i ")) + (c.extra ? ", dodatkowy" : "");
     if (c.s === "pominiety" && c.reason) s += `: ${c.reason}`;
     if (c.s === "zawody" && c.extra) s += " (dzień poza planem, trening dodatkowy)";
@@ -241,7 +246,7 @@
   function tile(k, v, s, cls) { return `<div class="tile${cls ? " " + cls : ""}"><span class="k">${k}</span><span class="v">${v}</span>${s ? `<span class="d">${s}</span>` : ""}</div>`; }
   // the line under "Nieobecne / pominięte": what was marked in the month
   const marksText = r => [r.kinds.chor && `choroba ${r.kinds.chor}`, r.kinds.wyj && `wyjazd ${r.kinds.wyj}`, r.kinds.inne && `inne ${r.kinds.inne}`,
-    r.callOff && `odwołane ${r.callOff}`].filter(Boolean).join(" · ");
+    r.kinds.lek && `lekarz ${r.kinds.lek}`, r.kinds.szk && `szkoła ${r.kinds.szk}`, r.kinds.odw && `odwołane ${r.kinds.odw}`].filter(Boolean).join(" · ");
   const pctText = r => (r.pct == null ? "–" : r.pct + "%");
   // the big number in a round pool: the water level is the attendance, with waves on top (still when the phone asks
   // for less motion)
@@ -302,7 +307,7 @@
         </div>
         <div class="fr-legend" aria-hidden="true">
           <span><i class="s-obecny"></i>obecny</span><span><i class="s-nieobecny"></i>nieobecny</span>
-          <span><i class="s-zawody r-zaw"></i>zawody</span><span><i class="s-odwolany r-odw"></i>odwołany</span><span><i class="s-pominiety r-chor"></i>choroba</span><span><i class="s-pominiety r-wyj"></i>wyjazd</span>
+          <span><i class="s-zawody r-zaw"></i>zawody</span><span><i class="s-odwolany r-odw"></i>odwołany</span><span><i class="s-odwolany r-lek"></i>lekarz</span><span><i class="s-odwolany r-szk"></i>szkoła</span><span><i class="s-pominiety r-chor"></i>choroba</span><span><i class="s-pominiety r-wyj"></i>wyjazd</span>
           <span><i class="s-nieznany"></i>jeszcze nie wiadomo</span><span><i class="s-wolne"></i>wolne</span>
         </div>
       </section>
@@ -316,7 +321,7 @@
           ${A.from ? `<button type="button" class="btn link" data-fract="fromReset" ${canWrite() ? "" : "disabled"}>od pierwszego treningu</button>` : `<span class="meta">od pierwszego treningu w danych</span>`}</span></label>
         <p class="note">Trening przed ${MORNING_BEFORE}:00 liczę jako poranny, późniejszy jako popołudniowy. Liczą się treningi pływackie, inne aktywności nie.</p>
       </details>
-      <p class="note">Kalendarz uzupełnia się sam z treningów pływackich z Garmina (lista CSV i pliki FIT). Trening bez zegarka zaznaczysz w dniu: „Byłem na treningu”. Dzień treningowy bez treningu to nieobecność. Zawody liczą się jak trening. Odwołany trening nie liczy się wcale. Choroba i wyjazd to pominięte dni, które nie liczą się do frekwencji. „Nie byłem na treningu” liczy się jako nieobecność. Duża liczba to cały rok szkolny (wrzesień – czerwiec) albo wakacje (lipiec – sierpień); nowy rok szkolny liczy się od zera.</p>`;
+      <p class="note">Kalendarz uzupełnia się sam z treningów pływackich z Garmina (lista CSV i pliki FIT). Trening bez zegarka zaznaczysz w dniu: „Byłem na treningu”. Dzień treningowy bez treningu to nieobecność. Zawody liczą się jak trening. Odwołany trening, lekarz i szkoła (olimpiada, konkurs, egzamin) nie liczą się wcale. Choroba i wyjazd to pominięte dni, które nie liczą się do frekwencji. „Nie byłem na treningu” liczy się jako nieobecność. Duża liczba to cały rok szkolny (wrzesień – czerwiec) albo wakacje (lipiec – sierpień); nowy rok szkolny liczy się od zera.</p>`;
   }
 
   function dayPanel(s, C) {
@@ -330,7 +335,7 @@
     const markBtn = r => `<button type="button" class="chip fr-r r-${kindOf(r).cls}" data-fract="skip" data-r="${esc(r)}" ${dis}>${esc(r)}</button>`;
     const skipBox = `<div class="fr-skip"><span class="meta">Oznacz ten dzień:</span>
         <div class="actions">${MARK_ORDER.map(markBtn).join("")}</div>
-        <p class="note">Zawody liczą się jak trening. Odwołany trening nie liczy się wcale. Choroba i wyjazd to dni pominięte (nie liczą się do frekwencji).</p></div>`;
+        <p class="note">Zawody liczą się jak trening. Odwołany trening, lekarz i szkoła (olimpiada, konkurs, egzamin) nie liczą się wcale — to nie twoja wina. Choroba i wyjazd to dni pominięte (nie liczą się do frekwencji).</p></div>`;
     // on a day off only competitions make sense (they count as an extra training)
     const zawBox = `<div class="fr-skip"><span class="meta">Zawody w ten dzień?</span><div class="actions">${markBtn("Zawody")}</div></div>`;
     const undoMark = `<div class="actions"><button type="button" class="btn" data-fract="unskip" ${dis}>Cofnij oznaczenie</button></div>`;
@@ -348,7 +353,7 @@
     } else if (s.s === "zawody") {
       body = `<p><strong class="fr-kind r-zaw">Zawody</strong> — liczą się jak trening${s.extra ? " (dzień poza planem, więc jako trening dodatkowy)" : ""}.${swimNote}</p>${swims}${undoMark}`;
     } else if (s.s === "odwolany") {
-      body = `<p><strong class="fr-kind r-odw">Trening odwołany</strong> — ten dzień nie liczy się do frekwencji: to nie jest nieobecność ani pominięcie.${swimNote}</p>${swims}${undoMark}`;
+      body = `<p><strong class="fr-kind r-${s.kind}">${esc(s.reason === "Lekarz" ? "Lekarz" : s.reason === "Szkoła" ? "Szkoła: olimpiada, konkurs, egzamin" : "Trening odwołany")}</strong> — ${s.reason === "Lekarz" || s.reason === "Szkoła" ? "nie z twojej winy, więc " : ""}ten dzień nie liczy się do frekwencji: to nie jest nieobecność ani pominięcie.${s.reason === "Szkoła" ? " Widać go też w Szkole, w „Ciężkich tygodniach”." : ""}${swimNote}</p>${swims}${undoMark}`;
     } else if (s.s === "pominiety") {
       body = `<p><strong class="fr-kind r-${s.kind}">Pominięty: ${esc(s.reason || "bez powodu")}</strong>. Ten dzień nie liczy się do frekwencji.${swimNote}</p>${swims}${undoMark}`;
     } else if (s.s === "przed") {
@@ -361,7 +366,7 @@
         nieznany: C.until ? `<p><strong>Jeszcze nie wiadomo</strong> — najnowsze dane z Garmina są z ${esc(fmtDay.format(parseDay(C.until)))}. Wczytaj nowy eksport, żeby uzupełnić ten dzień.</p>`
           : `<p><strong>Jeszcze nie wiadomo</strong> — nie ma jeszcze danych z Garmina. Wczytaj eksport przyciskiem „+ Dodaj dane”, żeby uzupełnić ten dzień.</p>`,
         dzis: `<p><strong>Dziś</strong> — trening pojawi się po wczytaniu danych z Garmina.</p>`,
-        plan: `<p class="meta">Dzień treningowy. Zawody, odwołany trening albo wyjazd możesz oznaczyć już teraz.</p>`,
+        plan: `<p class="meta">Dzień treningowy. Zawody, odwołany trening, lekarza, szkołę albo wyjazd możesz oznaczyć już teraz.</p>`,
       }[s.s];
       // "nie byłem": for a day that is over or today; not ahead of time, and not needed when the data already says so
       const canMiss = s.s === "nieznany" || s.s === "dzis";
@@ -394,7 +399,7 @@
       save(next, `${fmtDay.format(parseDay(sel))}: zaznaczenie nieobecności cofnięte.`, prev);
     } else if (a === "skip") {
       const r = b.dataset.r || REASONS[0], next = exportState(); next.cancelled[sel] = r; delete next.absent[sel]; delete next.present[sel];
-      const what = { zawody: "zawody — liczą się jak trening.", odwolany: "trening odwołany — nie liczy się do frekwencji." }[kindOf(r).s] || `${r.toLowerCase()} — dzień pominięty.`;
+      const what = kindOf(r).s === "zawody" ? "zawody — liczą się jak trening." : kindOf(r).s === "odwolany" ? `${CALLOFF_TXT[r] || "trening odwołany"} — nie liczy się do frekwencji.` : `${r.toLowerCase()} — dzień pominięty.`;
       save(next, `${fmtDay.format(parseDay(sel))}: ${what}`, prev);
     } else if (a === "unskip") {
       const next = exportState(); delete next.cancelled[sel];

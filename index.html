@@ -349,13 +349,15 @@ i.off{background:transparent!important;box-shadow:none}
 /* attendance (Frekwencja): present green, absent red, competitions in shining gold, cancelled / skipped days each with
    their own look; the big number in a round pool whose water level is the attendance */
 :root{--gold-a:#fff6d2;--gold-b:#f3d36e;--gold-c:#d9a52c;--gold-d:#f7df92;--gold-edge:#c4901c;--gold-ink:#3a2a00;--gold-sub:#6b4c00;--gold-text:#9a6a06;
-  --k-chor:#c2417a;--k-chor-soft:rgba(194,65,122,.16);--k-wyj:#5a48c4;--k-wyj-soft:rgba(90,72,196,.15)}
+  --k-chor:#c2417a;--k-chor-soft:rgba(194,65,122,.16);--k-wyj:#5a48c4;--k-wyj-soft:rgba(90,72,196,.15);--k-lek:#1f7fa3;--k-lek-soft:rgba(31,127,163,.15);--k-szk:#b0640f;--k-szk-soft:rgba(176,100,15,.15)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--gold-text:#f1cf6a;
-  --k-chor:#ef8db5;--k-chor-soft:rgba(239,141,181,.18);--k-wyj:#a99cf2;--k-wyj-soft:rgba(169,156,242,.18)}}
+  --k-chor:#ef8db5;--k-chor-soft:rgba(239,141,181,.18);--k-wyj:#a99cf2;--k-wyj-soft:rgba(169,156,242,.18);--k-lek:#7cc8e3;--k-lek-soft:rgba(124,200,227,.18);--k-szk:#f0b062;--k-szk-soft:rgba(240,176,98,.18)}}
 :root[data-theme="dark"]{--gold-text:#f1cf6a;
-  --k-chor:#ef8db5;--k-chor-soft:rgba(239,141,181,.18);--k-wyj:#a99cf2;--k-wyj-soft:rgba(169,156,242,.18)}
+  --k-chor:#ef8db5;--k-chor-soft:rgba(239,141,181,.18);--k-wyj:#a99cf2;--k-wyj-soft:rgba(169,156,242,.18);--k-lek:#7cc8e3;--k-lek-soft:rgba(124,200,227,.18);--k-szk:#f0b062;--k-szk-soft:rgba(240,176,98,.18)}
 .r-chor{--k:var(--k-chor);--ks:var(--k-chor-soft)}
 .r-wyj{--k:var(--k-wyj);--ks:var(--k-wyj-soft)}
+.r-lek{--k:var(--k-lek);--ks:var(--k-lek-soft)}
+.r-szk{--k:var(--k-szk);--ks:var(--k-szk-soft)}
 .r-zaw{--k:var(--gold-text)}
 /* school (Szkoła): grades 2..5 one hue from light to dark, 1 = failing (red), 6 = shining gold; the digit is always shown */
 :root{--g1-bg:#b3402e;--g1-fg:#ffffff;--g2-bg:#d6eef2;--g2-fg:#0f2a33;--g3-bg:#a8dbe5;--g3-fg:#0f2a33;--g4-bg:#4fb3c6;--g4-fg:#06262d;--g5-bg:#0a7f95;--g5-fg:#ffffff}
@@ -2757,7 +2759,9 @@ function schoolPersist(){
     onChange: ()=>{ if(curView === "today") Plan.render(); else if(hwOpen()) Homework.render(); },
     homework: ()=>Homework.render(), onTab: ()=>{ if(curView === "school") setHash(hashOf("school")); },
     // heavy weeks (Paczka 5): competitions from Frekwencja (days marked "Zawody") and from Dzień zawodów
-    events: ()=>[...Object.entries(Attendance.exportState().cancelled || {}).filter(([k,v])=>v === "Zawody").map(([k])=>k), ...Meets.exportState().meets.map(m=>m.date)] };
+    events: ()=>{ const c = Attendance.exportState().cancelled || {};
+      // competitions as days; a school day from Frekwencja (an olympiad, a contest, an exam, 22.12.2026) as {date, kind:"szk"}
+      return [...Object.entries(c).filter(([k,v])=>v === "Zawody").map(([k])=>k), ...Meets.exportState().meets.map(m=>m.date), ...Object.entries(c).filter(([k,v])=>v === "Szkoła").map(([k])=>({ date:k, kind:"szk" }))]; } };
 }
 function recordsPersist(){
   const B = RytmData.bridge;

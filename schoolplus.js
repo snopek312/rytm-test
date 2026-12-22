@@ -146,9 +146,11 @@
     const m0 = monday(T), out = [];
     for (let i = 0; i < n; i++) {
       const start = addDays(m0, i * 7), end = addDays(start, 6), inW = k => k >= start && k <= end && k >= T;
-      const ts = (tests || []).filter(t => t && !t.gid && inW(t.date)), ev = [...new Set((events || []).filter(inW))];
-      const score = ts.reduce((a, t) => a + (KIND_LOAD[t.cat] || 1), 0) + ev.length * 2;
-      out.push({ start, end, tests: ts, events: ev, score, level: score >= 6 || ts.length >= 3 ? 3 : score >= 3 ? 2 : score > 0 ? 1 : 0 });
+      // events: a day of competitions as "YYYY-MM-DD", a school day (olympiad, contest, exam) as {date, kind:"szk"}
+      const evs = (events || []).map(e => (typeof e === "string" ? { date: e, kind: "zaw" } : e)).filter(e => e && typeof e.date === "string" && inW(e.date));
+      const ts = (tests || []).filter(t => t && !t.gid && inW(t.date)), ev = [...new Set(evs.filter(e => e.kind !== "szk").map(e => e.date))], sch = [...new Set(evs.filter(e => e.kind === "szk").map(e => e.date))];
+      const score = ts.reduce((a, t) => a + (KIND_LOAD[t.cat] || 1), 0) + ev.length * 2 + sch.length * 2;
+      out.push({ start, end, tests: ts, events: ev, school: sch, score, level: score >= 6 || ts.length >= 3 ? 3 : score >= 3 ? 2 : score > 0 ? 1 : 0 });
     }
     return out;
   }
