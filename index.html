@@ -999,6 +999,75 @@ i.skip{background:repeating-linear-gradient(45deg,var(--muted) 0 1.5px,transpare
 @keyframes blink{50%{opacity:.25}}
 .h-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;max-width:min(90vw,420px);
   background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:.9rem;font-weight:600;box-shadow:var(--shadow)}
+/* habits 31.12.2026: three tabs, steps, big goals, sleep, reasons, badges, links; mood: the palette and entries */
+.seg.three{grid-template-columns:repeat(3,1fr)}
+.seg.small.two{grid-template-columns:1fr 1fr;margin-bottom:8px}
+.seg-l{position:relative;cursor:pointer}.seg-l input{position:absolute;opacity:0;inset:0;margin:0}.seg-l .seg-b{display:block;text-align:center}
+.seg-l input:checked+.seg-b{background:var(--accent);color:var(--bg)}.seg-l input:focus-visible+.seg-b{outline:2px solid var(--accent);outline-offset:2px}
+#habitsRoot [hidden]{display:none!important}
+.h-shields{display:inline-flex;gap:1px;color:var(--accent)}
+i.saved{background:var(--rope)!important;border-color:var(--rope)!important}
+.h-st{display:grid;grid-template-columns:1fr auto;gap:8px}
+.h-all,.h-more{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);font-weight:600;cursor:pointer;padding:0 14px}
+.h-all.on{background:color-mix(in srgb,var(--hc) 24%,var(--bg));border-color:var(--hc)}
+.h-steps{display:flex;flex-direction:column;gap:6px}
+.h-stp{display:flex;align-items:center;gap:10px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);padding:6px 12px;cursor:pointer;text-align:left;font-weight:500;overflow-wrap:anywhere}
+.h-stp i{flex:none;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--muted);display:grid;place-items:center;font-style:normal;font-size:.8rem;font-weight:700}
+.h-stp.on{border-color:var(--hc)}.h-stp.on i{background:color-mix(in srgb,var(--hc) 30%,var(--bg));border-color:var(--hc)}
+.h-tprog .btn.link{padding:0;min-height:0}
+.h-night{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.h-nh{font-family:var(--f-display);font-weight:700;font-size:1.6rem;line-height:1}
+.h-chks{display:flex;flex-wrap:wrap;gap:6px}
+.h-chk{display:inline-flex;gap:5px;padding:4px 10px;border-radius:99px;font-size:.82rem;font-weight:600;background:var(--bad-soft);color:var(--bad)}.h-chk i{font-style:normal}
+.h-chk.ok{background:var(--good-soft);color:var(--good)}
+.h-join{display:flex;flex-direction:column;gap:8px;background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:.9rem}
+.h-why{display:flex;flex-wrap:wrap;gap:6px}.h-why .chip{font-size:.8rem}.h-why .chip.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.h-goals{display:flex;flex-direction:column;gap:12px}
+.h-pnum{font-family:var(--f-display);font-weight:700;font-size:1.35rem;font-variant-numeric:tabular-nums}.h-pnum small{color:var(--muted);font-size:.95rem}
+.h-pbar{height:10px;border-radius:5px;background:var(--ring-track);overflow:hidden}.h-pbar i{display:block;height:100%;border-radius:5px;background:var(--hc);transition:width .4s ease}
+.h-proj .h-tprog{margin:0;font-size:.88rem}.h-proj .h-tprog b{color:var(--fg)}
+.h-badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.h-badge{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 4px;border-radius:14px;border:1.5px dashed var(--line);color:var(--muted);text-align:center}
+.h-badge b{font-family:var(--f-display);font-size:1.6rem;line-height:1}.h-badge small{font-size:.7rem}
+.h-badge.on{border:1.5px solid var(--rope);background:var(--gold-soft);color:var(--fg)}
+.h-shl{display:flex;align-items:center;gap:6px;margin:10px 0 0;font-weight:600}
+.h-reas{display:flex;flex-direction:column;gap:8px}.h-reas div{display:grid;grid-template-columns:8.5em 1fr 2em;gap:10px;align-items:center;font-size:.9rem}
+.h-reas i{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent) var(--w),var(--ring-track) var(--w))}.h-reas b{text-align:right}
+.h-link{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}.h-link>strong,.h-link>p{grid-column:1/-1;margin:0}
+.h-link div{display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:.85rem}.h-link div b{font-family:var(--f-display);font-size:1.6rem;line-height:1.1}.h-link small{color:var(--muted)}
+.h-link .hi{border-color:var(--accent)}
+.h-year{display:flex;align-items:center;justify-content:center;gap:14px;font-family:var(--f-display);font-size:1.4rem}
+.h-plog{list-style:none;margin:0;padding:0}.h-plog li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.h-srow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:6px}
+.h-extra{display:flex;flex-direction:column;gap:10px}
+.h-chkrow{display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin-bottom:6px}.h-chkrow input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--accent)}.h-chkrow>span{display:flex;flex-direction:column}
+.fld-row>p{grid-column:1/-1;margin:0}
+@media (prefers-reduced-motion:no-preference){.h-card.fresh{animation:h-fresh 1.1s ease-out 1}@keyframes h-fresh{0%{transform:scale(1)}25%{transform:scale(1.03);box-shadow:0 0 0 4px var(--gold-soft),0 0 30px var(--rope)}100%{transform:scale(1)}}}
+/* mood: one colour for each quarter, dark text on all of them in both themes */
+.qY{--q:#f6cf56}.qG{--q:#86d3a1}.qR{--q:#f39a86}.qB{--q:#93b6f2}
+.md-day{display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px}.md-day strong{font-family:var(--f-display);font-size:1.1rem}.md-day p{margin:0}
+.md-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:0;background:none;color:inherit;padding:0;cursor:pointer;text-align:left}
+.md-sel{display:flex;flex-wrap:wrap;gap:6px}
+.md-chip{display:inline-flex;gap:6px;align-items:center;border:0;border-radius:99px;padding:5px 11px;font-size:.85rem;font-weight:600;background:var(--q);color:#14232b;font-family:inherit}.md-chip i{font-style:normal}
+button.md-chip{min-height:34px;cursor:pointer}
+.md-start{display:flex;flex-direction:column;gap:8px;align-items:flex-start}.md-start h2,.md-start p{margin:0}
+.md-list{display:flex;flex-direction:column;gap:12px}
+.md-entry{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--q);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:9px}.md-entry p{margin:0}
+.md-main{font-size:1.02rem;line-height:1.45}.md-tip,.md-q{font-size:.92rem}.md-q{color:var(--muted)}.md-q b{color:var(--fg)}.md-note{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+.md-care{background:var(--accent-soft);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}.md-care a{font-weight:700;font-size:1.1rem;color:var(--accent)}
+.md-cal i[class^="q"],.h-legend i[class^="q"]{background:var(--q)!important}
+.md-share{display:flex;gap:3px;margin:8px 0 12px}.md-share i{background:var(--q);color:#14232b;font-style:normal;font-weight:700;font-size:.8rem;text-align:center;border-radius:8px;padding:6px 2px;min-width:2.6em}
+body.md-open{overflow:hidden}
+#moodPal{position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#moodPal[hidden]{display:none}
+.md-top{padding:8px 14px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}.md-head{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:center}.md-head h2{margin:0;font-family:var(--f-display);font-size:1.6rem}
+.md-top input,.md-foot input{font:inherit;font-size:1rem;color:var(--fg);background:var(--surface);border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-width:0}
+.md-jump{display:grid;grid-template-columns:1fr 1fr;gap:6px}.md-j{border:0;border-radius:10px;min-height:36px;background:var(--q);color:#14232b;font-weight:600;font-size:.78rem;cursor:pointer;padding:4px 6px}
+.md-map{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;position:relative;overscroll-behavior:contain}
+.md-grid{display:grid;grid-template-columns:repeat(12,94px);grid-template-rows:repeat(12,94px);gap:8px;padding:40px;width:max-content}
+.md-b{border:0;border-radius:50%;background:var(--q);color:#14232b;font-size:.72rem;font-weight:600;line-height:1.15;cursor:pointer;padding:4px;display:grid;place-items:center;text-align:center;transition:transform .18s ease,opacity .18s ease,box-shadow .18s ease}
+.md-b[aria-pressed="true"]{transform:scale(1.12);box-shadow:0 0 0 4px var(--bg),0 0 0 7px var(--fg);z-index:1}.md-b.dim{opacity:.18}
+.md-foot{border-top:1px solid var(--line);padding:10px 14px 12px;display:flex;flex-direction:column;gap:9px;background:var(--surface)}.md-foot p{margin:0}.md-save{width:100%;min-height:46px}
+.md-b:focus-visible,.md-j:focus-visible,.md-chip:focus-visible,.h-all:focus-visible,.h-more:focus-visible,.h-stp:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 /* manage list */
 .h-mlist{display:flex;flex-direction:column;gap:10px}
 .h-mrow{display:grid;grid-template-columns:auto auto 1fr;grid-template-areas:"move ring name" "btns btns btns";align-items:center;gap:10px 12px;
@@ -2034,6 +2103,8 @@ rect.ci-int,i.ci-int{fill:var(--accent);background:var(--accent)}
 <script src="adapters/legacy.js"></script>
 <script src="bridge.js"></script>
 <script src="dataui.js"></script>
+<script src="moodtexts.js"></script>
+<script src="mood.js"></script>
 <script src="habits.js"></script>
 <script src="trainings.js"></script>
 <script src="attendance.js"></script>
@@ -2103,7 +2174,7 @@ const Goals = window.RytmGoals, Portfolio = window.RytmPortfolio, Study = window
 const Homework = window.RytmHomework, Sleep = window.RytmSleep, Birthdays = window.RytmBirthdays, Settings = window.RytmSettings;
 const Analysis = window.RytmSwimAnalysis;
 const Wrapped = window.RytmWrapped;
-const Meets = window.RytmMeets, Piano = window.RytmPiano, Visited = window.RytmVisited, Photos = window.RytmPhotos;
+const Meets = window.RytmMeets, Piano = window.RytmPiano, Visited = window.RytmVisited, Photos = window.RytmPhotos, Mood = window.RytmMood;
 // "now" for the app: the phone's time, or the wall clock of the zone chosen in Ustawienia
 const appNow = () => Settings.now();
 document.addEventListener("click", e => { const b = e.target.closest("[data-goview]"); if(b) showView(b.dataset.goview); });
@@ -2563,7 +2634,7 @@ if(window.claude && typeof window.claude.use === "function") window.claude.use("
 function currentState(){
   return { csvText, fit:{ acts:store.acts, bad:store.bad, last:store.last, hidden:store.hidden }, habits: Habits.exportState(), attendance: Attendance.exportState(), school: School.exportState(), manualRecords: Records.exportState(),
     plan: Plan.exportState(), goals: Goals.exportState(), portfolio: Portfolio.exportState(), study: Study.exportState(), savings: Savings.exportState(),
-    homework: Homework.exportState(), sleep: Sleep.exportState(), birthdays: Birthdays.exportState(), prefs: Settings.exportState(), swim: Analysis.exportState(), meets: Meets.exportState(), piano: Piano.exportState(), visited: Visited.exportState(), photos: Photos.exportState() };
+    homework: Homework.exportState(), sleep: Sleep.exportState(), birthdays: Birthdays.exportState(), prefs: Settings.exportState(), swim: Analysis.exportState(), meets: Meets.exportState(), piano: Piano.exportState(), visited: Visited.exportState(), photos: Photos.exportState(), mood: Mood.exportState() };
 }
 function currentSummary(){ return Backup.build(currentState(), { csvRows: all.length }).summary; }
 
@@ -2623,7 +2694,7 @@ function renderPreview(){
   if(!p){ box.hidden = true; box.innerHTML = ""; return; }
   const rows = [["Treningi z plików FIT","fitTrainings"],["Treningi z listy CSV","csvTrainings"],["Usunięte treningi","hiddenTrainings"],["Nawyki","habits"],["Dni z wpisami nawyków","habitDays"],["Notatki","notes"],["Pominięte dni (nawyki)","skippedDays"],["Oznaczone dni treningowe","cancelledTrainings"],["Nieobecności zaznaczone ręcznie","markedAbsences"],["Obecności zaznaczone ręcznie (bez zegarka)","markedPresence"],["Oceny (szkoła)","schoolGrades"],["Wyniki wpisane ręcznie (rekordy)","manualRecords"],
     ["Wydarzenia w kalendarzu","planEvents"],["Cele","goals"],["Portfolio (aktywności i osiągnięcia)","portfolio"],["Działy z postępem (matura)","studyTopics"],["Oszczędzanie (zaszyfrowane)","savings"],
-    ["Zadania domowe","homework"],["Zapisane noce (sen)","sleepNights"],["Urodziny","birthdays"],["Starty (dzień zawodów)","meetStarts"],["Ćwiczenia na pianinie","pianoSessions"],["Odwiedzone miejsca (Byłem tu)","visitedPlaces"],["Zdjęcia prac (szkoła)","testPhotos"]];
+    ["Zadania domowe","homework"],["Zapisane noce (sen)","sleepNights"],["Urodziny","birthdays"],["Starty (dzień zawodów)","meetStarts"],["Ćwiczenia na pianinie","pianoSessions"],["Wpisy nastroju","moodEntries"],["Odwiedzone miejsca (Byłem tu)","visitedPlaces"],["Zdjęcia prac (szkoła)","testPhotos"]];
   const cell = (k, v) => k === "savings" ? (v ? "zaszyfrowane" : "–") : (v ?? "–");
   const when = new Date(p.backup.exportedAt);
   const hasData = Object.values(p.cur).some(v=>typeof v === "number" && v > 0);
@@ -2751,7 +2822,8 @@ new MutationObserver(rerender).observe(document.documentElement,{attributes:true
 function habitsPersist(){
   const B = RytmData.bridge;
   return { load: ()=>B.loadHabits(), save: S=>B.saveHabits(S), loadTimer: ()=>B.loadTimer(), saveTimer: t=>B.saveTimer(t),
-    readOnly: RytmData.mode !== "normal", statusText: ()=>RytmData.statusText(), whenSaved: RytmData.whenSaved };
+    readOnly: RytmData.mode !== "normal", statusText: ()=>RytmData.statusText(), whenSaved: RytmData.whenSaved,
+    nights: ()=>Sleep.exportState().nights, sleepGoal: ()=>(Sleep.exportState().hours || 8) * 60, go: planGo };
 }
 function schoolPersist(){
   const B = RytmData.bridge;
@@ -2776,7 +2848,7 @@ function partPersist(id, extra){
 // what "Dziś" shows from the other sections
 function planSources(){
   let habitsOn = null;
-  try{ const HS = Habits.exportState(); if(HS && Array.isArray(HS.habits)) habitsOn = k => Habits.core.daySummary(HS, k); }catch(e){}
+  try{ Habits.refreshSleep(); const HS = Habits.exportState(); if(HS && Array.isArray(HS.habits)) habitsOn = k => Habits.core.daySummary(HS, k); }catch(e){}
   return { school: School.exportState(), schoolCats: School.CATS, attendance: Attendance.exportState(), habitsOn,
     goalsDue: (a,b)=>Goals.dueBetween(a,b), goalsOverdue: ()=>Goals.overdue(),
     birthdaysOn: k=>Birthdays.on(k), widgets: T=>planWidgets(T), meets: Meets.exportState().meets };
@@ -2805,12 +2877,12 @@ function wrappedSources(){
   const O = SC.overview(sc, SC.range(y0, term, sc.settings.semEnd));
   let H = null; try{ H = Habits.exportState(); }catch(e){}
   const HC = Habits.core, hab = id => H && H.habits.find(h => h.id === id);
-  const habits = H && Array.isArray(H.habits) ? { list: H.habits.map(h => ({ id: h.id, name: h.name })),
-    on: (id, k) => { const h = hab(id); return !!h && k >= HC.since(H, h) && HC.scheduled(h, k) && !HC.isSkipped(H, k); },
-    done: (id, k) => { const h = hab(id); return !!h && HC.isDone(h, (H.log[k] || {})[h.id]); },
-    dayFrac: k => { const d = HC.daySummary(H, k); return d.total ? d.frac : 0; } } : null;
+  const habits = H && Array.isArray(H.habits) ? { list: H.habits.filter(h => !HC.isProject(h)).map(h => ({ id: h.id, name: h.name })),
+    on: (id, k) => { const h = hab(id); return !!h && HC.active(H, h, k); },
+    done: (id, k) => { const h = hab(id); return !!h && HC.isDone(h, HC.val(H, k, h), k); },
+    dayFrac: k => { const d = HC.daySummary(H, k); return d.total ? d.frac : 0; }, year: (y, t) => HC.yearSummary(H, y, t) } : null;
   return { trainings: Trainings.list(), records: Records.merge(acts, store.bad), manual: Records.state.entries, points: window.RytmSwimStats.points,
-    attendance: Attendance.exportState(), events: Plan.state.events, tests: sc.tests, grades: sc.grades, homework: Homework.state.items, nights: Sleep.exportState().nights, habits,
+    attendance: Attendance.exportState(), events: Plan.state.events, tests: sc.tests, grades: sc.grades, homework: Homework.state.items, nights: Sleep.exportState().nights, habits, mood: (a, b) => Mood.stats(Mood.exportState().items, a, b),
     school: { avg: O.avg, pasek: O.pasek, threshold: sc.settings.pasek, term: `${term === "I" ? "I" : "II"} semestr ${y0}/${String((y0 + 1) % 100).padStart(2, "0")}` } };
 }
 // for sleep: was there a training that started after 16:00 on day k
@@ -2847,7 +2919,7 @@ function attendancePersist(){
     openTraining: id=>openTraining(id) };
 }
 // Ustawienia: the time zone moves "now" in every section; the language switches the screen (i18n.js)
-const CLOCKED = () => [Attendance, School, Records, Goals, Portfolio, Study, Savings, Homework, Sleep, Birthdays, Plan, Habits, Analysis, Wrapped];
+const CLOCKED = () => [Attendance, School, Records, Goals, Portfolio, Study, Savings, Homework, Sleep, Birthdays, Plan, Habits, Mood, Analysis, Wrapped];
 function applyZone(){
   const fn = ()=>Settings.now();
   for(const m of CLOCKED()) if(m && m.setClock) m.setClock(fn);
@@ -2877,7 +2949,7 @@ function userStrings(){
     for(const [k, x] of Object.entries(v)) walk(x, deep || USER_FIELDS.has(k));
   };
   const H = Habits._state ? Habits._state() : null;
-  if(H) walk({ habits: (H.habits || []).map(h=>({ name: h.name, unit: h.unit })), notes: H.notes, skips: H.skips }, false);
+  if(H) walk({ habits: (H.habits || []).map(h=>({ name: h.name, unit: h.unit, note: (h.steps || []).map(x=>x.name) })), notes: H.notes, skips: H.skips }, false);
   // the app's own category names (Urodziny, Zawody…) are not the user's: they are translated
   for(const m of [School, Records, Goals, Portfolio, Study, Plan, Homework, Birthdays, Analysis, Meets]) { try{ const st = m.exportState(); if(m === Plan) delete st.cats; walk(st, false); }catch(e){} }
   return out;
@@ -2910,7 +2982,8 @@ function useData(){
   Study.attach(partPersist("study"));
   Savings.attach(partPersist("savings"));
   Homework.attach(partPersist("homework", { sources: homeworkSources, go: planGo, onChange: refreshToday }));
-  Sleep.attach(partPersist("sleep", { sources: sleepSources, go: planGo, onChange: refreshToday }));
+  Sleep.attach(partPersist("sleep", { sources: sleepSources, go: planGo, onChange: ()=>{ Habits.refreshSleep(); refreshToday(); } }));
+  Mood.attach(partPersist("mood", { onChange: ()=>Habits.renderIfList(), saved: ()=>Habits.showMood() }));
   // a change made while looking at Urodziny (e.g. a new person in a week) is already read
   Analysis.attach(partPersist("swim", analysisSources()));
   Birthdays.attach(partPersist("birthdays", { go: planGo, onChange: ()=>{ if(curView === "birthdays") Birthdays.markSeen(); refreshToday(); updateBadges(); } }));

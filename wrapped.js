@@ -91,6 +91,12 @@
       if (bestH.len && (!habit || bestH.len > habit.len)) habit = { name: h.name, len: bestH.len, from: bestH.from, to: bestH.to };
     }
 
+    // the year in habits and in moods (31.12.2026)
+    let habitYear = null, mood = null;
+    try { habitYear = H && H.year ? H.year(year, today || Y1) : null; } catch (e) {}
+    try { mood = s.mood ? s.mood(Y0, end) : null; } catch (e) {}
+    if (mood && !mood.n) mood = null;
+
     // sleep: the nights that ended in the year
     const nights = (s.nights || []).filter(n => n && inY(n.date) && HM.test(n.bed || "") && HM.test(n.wake || ""))
       .map(n => ({ date: n.date, min: (mins(n.wake) - mins(n.bed) + 1440) % 1440 })).filter(n => n.min >= 120 && n.min <= 960);
@@ -145,7 +151,7 @@
     }
     const heat = { days, active, total: days.filter(d => d.level >= 0).length };
 
-    return { year, end, partial: end < Y1, swim, records, stroke, habit, sleep, school, comps, month, months, heat };
+    return { year, end, partial: end < Y1, swim, records, stroke, habit, habitYear, mood, sleep, school, comps, month, months, heat };
   }
 
   // which cards there are (in order); a card without data is left out
@@ -155,7 +161,9 @@
     if (W.records.count || W.records.firsts) out.push("records");
     if (W.stroke) out.push("stroke");
     if (W.comps.length) out.push("comps");
+    if (W.habitYear) out.push("habits");
     if (W.habit) out.push("habit");
+    if (W.mood) out.push("mood");
     if (W.sleep.n) out.push("sleep");
     if (W.school.avg != null || W.school.grades) out.push("school");
     if (W.month) out.push("month");
@@ -235,6 +243,24 @@
         <ul class="wr-list wr-scroll">${W.comps.map((c, i) => `<li class="wr-in wr-comp" style="--d:${3 + Math.min(i, 6)}"><p><b>${esc(fmtCompDay.format(parseDay(c.date)))}</b>${c.title ? ` <span class="wr-soft">· ${esc(c.title)}</span>` : ""}</p>
           <p class="wr-csum">${compSummary(c)}</p>
           ${c.results.length ? `<ul class="wr-res">${c.results.map(x => `<li><span>${esc(eventName(x.stroke, x.dist))}</span><b>${fmtTime(x.time)}</b>${x.pts != null || x.record ? `<div class="wr-rmeta">${x.pts != null ? `<small>${x.pts} pkt</small>` : ""}${x.record ? `<em>${x.first ? "pierwszy wynik" : x.gain != null ? `rekord −${fmtTime(x.gain)} s` : "rekord"}</em>` : ""}</div>` : ""}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ul></div>`;
+    }
+    if (id === "habits") {
+      const h = W.habitYear;
+      return `<div class="wr-c" data-tone="f">
+        ${line(0, `<p class="wr-k">Nawyki</p>`)}
+        ${line(1, `<p class="wr-big">${count(Math.round(h.avg * 100))}<small> %</small></p>`)}
+        ${line(2, `<p class="wr-lead">tyle średnio robiłeś każdego dnia</p>`)}
+        ${line(3, `<div class="wr-tiles"><span><b>${count(h.ticks)}</b> ${plural(h.ticks, "zrobiony nawyk", "zrobione nawyki", "zrobionych nawyków")}</span><span><b>${count(h.full)}</b> ${plural(h.full, "pełny dzień", "pełne dni", "pełnych dni")}</span>${h.badges ? `<span><b>${count(h.badges)}</b> ${plural(h.badges, "odznaka", "odznaki", "odznak")}</span>` : ""}</div>`)}
+        ${h.best ? line(5, `<p class="wr-soft"><span>Najlepiej szło:</span> <b>${esc(h.best.name)}</b> (${Math.round(h.best.r * 100)}%)</p>`) : ""}</div>`;
+    }
+    if (id === "mood") {
+      const m = W.mood, t = m.top, good = Math.round((m.share.Y + m.share.G) / m.n * 100);
+      return `<div class="wr-c" data-tone="h">
+        ${line(0, `<p class="wr-k">Nastrój</p>`)}
+        ${line(1, `<p class="wr-big wr-word">${esc(t[0].name)}</p>`)}
+        ${line(2, `<p class="wr-lead">${t.length > 1 ? "to uczucie zaznaczałeś najczęściej" : "to uczucie zaznaczyłeś w tym roku"}</p>`)}
+        ${line(3, `<div class="wr-tiles"><span><b>${count(m.n)}</b> ${plural(m.n, "wpis", "wpisy", "wpisów")}</span><span><b>${count(m.kinds)}</b> ${plural(m.kinds, "nazwane uczucie", "nazwane uczucia", "nazwanych uczuć")}</span><span><b>${count(good)}</b> % przyjemnych</span></div>`)}
+        ${t.length > 1 ? line(5, `<p class="wr-soft"><span>Dalej:</span> ${t.slice(1, 4).map(x => `<span>${esc(x.name)}</span>`).join(", ")}</p>`) : ""}</div>`;
     }
     if (id === "habit") {
       const h = W.habit;

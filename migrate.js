@@ -112,9 +112,10 @@
       for (const [k, v] of Object.entries(h.log || {})) day(k).values = v;
       for (const [k, v] of Object.entries(h.notes || {})) day(k).note = v;
       for (const [k, v] of Object.entries(h.skips || {})) day(k).skip = v;
+      for (const [k, v] of Object.entries(h.why || {})) if (v && Object.keys(v).length) day(k).why = v;
       R.habitDays.push(...days.values());
       R.meta.push({ id: "habitsList", saved: true });
-      const extra = rest(h, ["habits", "log", "notes", "skips"]);
+      const extra = rest(h, ["habits", "log", "notes", "skips", "why"]);
       if (extra) R.meta.push({ id: "legacyHabitsExtra", fields: extra });
     }
     if (use(P.undo)) R.snapshots.push({ id: "przedImportem", text: P.undo.value });
@@ -144,6 +145,7 @@
         if ("values" in d) habits.log[d.id] = d.values;
         if ("note" in d) habits.notes[d.id] = d.note;
         if ("skip" in d) habits.skips[d.id] = d.skip;
+        if ("why" in d) (habits.why = habits.why || {})[d.id] = d.why;
       }
       if (meta("legacyHabitsExtra")) Object.assign(habits, meta("legacyHabitsExtra").fields);
     }

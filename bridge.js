@@ -80,6 +80,7 @@
         if ("values" in d) S.log[d.id] = copy(d.values);
         if ("note" in d) S.notes[d.id] = d.note;
         if ("skip" in d) S.skips[d.id] = d.skip;
+        if ("why" in d) (S.why = S.why || {})[d.id] = copy(d.why);
       }
       return S;
     }
@@ -91,6 +92,7 @@
       for (const [k, v] of Object.entries(S.log || {})) day(k).values = v;
       for (const [k, v] of Object.entries(S.notes || {})) day(k).note = v;
       for (const [k, v] of Object.entries(S.skips || {})) day(k).skip = v;
+      for (const [k, v] of Object.entries(S.why || {})) if (v && Object.keys(v).length) day(k).why = v;
       return diff("habits", hs).concat(diff("habitDays", days), diff("meta", new Map([["habitsList", { saved: true }]]), metaOnly("habitsList")));
     }
     const saveHabits = S => commit(habitOps(S));
@@ -160,7 +162,7 @@
     return { loadFit, saveFit, fitOps, loadHabits, saveHabits, habitOps, loadCsv, saveCsv, loadTimer, saveTimer, loadUndo, dropUndo, lastBackup, recordsFromBackup, loadAttendance, saveAttendance, loadSchool, saveSchool, loadManualRecords, saveManualRecords, loadPart, savePart };
   }
 
-  const PARTS = ["plan", "goals", "portfolio", "study", "savings", "homework", "sleep", "birthdays", "prefs", "swim", "meets", "piano", "visited", "photos"];
+  const PARTS = ["plan", "goals", "portfolio", "study", "savings", "homework", "sleep", "birthdays", "prefs", "swim", "meets", "piano", "visited", "photos", "mood"];
   const api = { create, PARTS };
   g.RytmBridge = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;

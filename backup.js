@@ -3,7 +3,7 @@
 // { app:"rytm", kind:"backup", format:1, exportedAt, appVersion, summary, checksum, data:{
 //     swimCsv: {text} | null,                         // the Garmin activities CSV as it was loaded
 //     fit:     {acts:{id:packed}, bad:{id:[i]}, last:[id], hidden:{trainingId: deletedAtISO}},
-//     habits:  {habits:[...], log:{day:{habitId:value}}, notes:{day:text}, skips:{day:reason}},
+//     habits:  {habits:[...], log:{day:{habitId:value}}, notes:{day:text}, skips:{day:reason}, why:{day:{habitId:reason}}},   // why, steps and big goals: 31.12.2026
 //     attendance: {days:[1..7], from:day|null, cancelled:{day:reason}, absent:{day:""}, present:{day:""}, notComp:{trainingId:""}}   // optional, since 16.10.2026 (present: 23.10.2026, notComp: 25.10.2026);
 //     school: {v:1, subjects:[...], grades:[{id,sid,pct,w,cat,desc,date,...}], tests:[...], settings:{...}}   // optional, 16.10.2026;
 //     manualRecords: {v:1, entries:[{id,pool,stroke,dist,time,date,kind,note,fix,fixTime}]}   // optional, 17.10.2026;
@@ -17,9 +17,9 @@
 (function (g) {
   "use strict";
   const FORMAT = 1;
-  const HABIT_TYPES = ["count", "bool", "amount", "time"];
+  const HABIT_TYPES = ["count", "bool", "amount", "time", "steps", "project"];
   const DAY = /^\d{4}-\d{2}-\d{2}$/;
-  const PARTS = ["plan", "goals", "portfolio", "study", "savings", "homework", "sleep", "birthdays", "prefs", "swim", "meets", "piano", "visited", "photos"];
+  const PARTS = ["plan", "goals", "portfolio", "study", "savings", "homework", "sleep", "birthdays", "prefs", "swim", "meets", "piano", "visited", "photos", "mood"];
   const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
   // FNV-1a over the UTF-16 code units: detects a cut-off or hand-edited file (not a security measure)
@@ -53,6 +53,7 @@
       birthdays: ((data.birthdays && data.birthdays.people) || []).length,
       meetStarts: ((data.meets && data.meets.meets) || []).reduce((a, m) => a + ((m && m.starts) || []).length, 0),
       pianoSessions: ((data.piano && data.piano.sessions) || []).length,
+      moodEntries: ((data.mood && data.mood.items) || []).length,
       testPhotos: ((data.photos && data.photos.items) || []).length,
       visitedPlaces: ["world", "pl", "us"].reduce((a, k) => a + ((data.visited && Array.isArray(data.visited[k])) ? data.visited[k].length : 0), 0),
       swimTests: ((data.swim && data.swim.css) || []).length + ((data.swim && data.swim.goals) || []).length,
@@ -73,6 +74,7 @@
       fit: { acts: state.fit.acts || {}, bad: state.fit.bad || {}, last: state.fit.last || [], hidden: state.fit.hidden || {} },
       habits: { habits: state.habits.habits || [], log: state.habits.log || {}, notes: state.habits.notes || {}, skips: state.habits.skips || {} },
     };
+    if (state.habits.why && Object.keys(state.habits.why).length) data.habits.why = state.habits.why;
     if (state.attendance) data.attendance = { days: state.attendance.days || [], from: state.attendance.from || null, cancelled: state.attendance.cancelled || {}, absent: state.attendance.absent || {}, present: state.attendance.present || {}, notComp: state.attendance.notComp || {} };
     if (state.school) data.school = state.school;
     if (state.manualRecords) data.manualRecords = state.manualRecords;
@@ -138,16 +140,20 @@
         ids.add(x.id);
         if (x.type === "count" && !(Number.isInteger(x.target) && x.target >= 1)) errors.push(`Nawyk „${x.name}”: zła liczba powtórzeń.`);
         if ((x.type === "amount" || x.type === "time") && !(x.goal > 0)) errors.push(`Nawyk „${x.name}”: zły cel.`);
+        if (x.type === "steps" && !(Array.isArray(x.steps) && x.steps.length && x.steps.every(t => isObj(t) && typeof t.id === "string" && typeof t.name === "string"))) errors.push(`Nawyk „${x.name}”: zła lista kroków.`);
+        if (x.type === "project" && !(x.total > 0 && DAY.test(x.until || ""))) errors.push(`Nawyk „${x.name}”: zły cel.`);
+        if (x.hist !== undefined && !(Array.isArray(x.hist) && x.hist.every(t => isObj(t) && DAY.test(t.until || "") && isObj(t.rule)))) errors.push(`Nawyk „${x.name}”: zła historia zmian.`);
       }
       let unknown = 0;
       for (const [day, row] of Object.entries(h.log)) {
         if (!DAY.test(day) || !isObj(row)) { errors.push(`Wpis z dnia „${day}” ma zły format.`); continue; }
         for (const [hid, v] of Object.entries(row)) {
           if (!ids.has(hid)) unknown++;
-          if (!(typeof v === "number" || typeof v === "boolean")) errors.push(`Wpis z dnia ${day} ma złą wartość.`);
+          if (!(typeof v === "number" || typeof v === "boolean" || (Array.isArray(v) && v.every(t => typeof t === "string")))) errors.push(`Wpis z dnia ${day} ma złą wartość.`);
         }
       }
       if (unknown) warnings.push(`${unknown} wpisów dotyczy nawyków, których nie ma w kopii. Zostaną zachowane, ale nie będą widoczne.`);
+      if (h.why !== undefined && !(isObj(h.why) && Object.entries(h.why).every(([k, o]) => DAY.test(k) && isObj(o) && Object.values(o).every(t => typeof t === "string")))) errors.push("Lista powodów przy nawykach ma zły format.");
       for (const k of [...Object.keys(h.notes), ...Object.keys(h.skips)]) if (!DAY.test(k)) { errors.push(`Notatka albo pominięty dzień „${k}” ma zły format daty.`); break; }
     }
     // attendance (optional)
@@ -191,6 +197,7 @@
     part("piano", "pianino", v => Array.isArray(v.sessions) && v.sessions.every(x => isObj(x) && typeof x.id === "string" && typeof x.date === "string"));
     part("visited", "byłem tu", v => ["world", "eu", "pl", "us"].every(k => v[k] === undefined || (Array.isArray(v[k]) && v[k].every(x => typeof x === "string"))));
     part("photos", "zdjęcia prac", v => Array.isArray(v.items) && v.items.every(x => isObj(x) && typeof x.id === "string" && typeof x.data === "string"));
+    part("mood", "nastrój", v => Array.isArray(v.items) && v.items.every(x => isObj(x) && typeof x.id === "string" && DAY.test(x.date || "") && Array.isArray(x.f) && x.f.every(t => typeof t === "string")));
     part("prefs", "ustawienia", v => (v.lang === undefined || typeof v.lang === "string") && (v.tz === undefined || typeof v.tz === "string") && (v.units === undefined || typeof v.units === "string"));
     part("study", "nauka", v => Array.isArray(v.subjects) && Array.isArray(v.tests) && (v.current === undefined || (isObj(v.current) && (v.current.topics === undefined || Array.isArray(v.current.topics)) && (v.current.sessions === undefined || Array.isArray(v.current.sessions)))));
     part("savings", "oszczędzanie", v => (v.box === null || box(v.box)) && Array.isArray(v.old) && v.old.every(box));
@@ -223,6 +230,7 @@
     lost("meetStarts", "Starty (dzień zawodów)");
     lost("pianoSessions", "Ćwiczenia na pianinie");
     lost("visitedPlaces", "Odwiedzone miejsca (Byłem tu)");
+    lost("moodEntries", "Wpisy nastroju");
     lost("testPhotos", "Zdjęcia prac (szkoła)");
     lost("swimTests", "Testy CSS i cele startowe (analiza pływania)");
     if ((current.savings || 0) > (incoming.savings || 0)) out.push("Oszczędzanie: na urządzeniu są zaszyfrowane dane, a w kopii ich nie ma.");
