@@ -43,7 +43,14 @@
     const n = Math.max(0, Math.floor(daysBetween(r.grow.from, k) / r.grow.every)), down = r.dir === "max", v = r.goal + (down ? -1 : 1) * n * r.grow.add, to = r.grow.to;
     return round2(down ? Math.max(to > 0 ? to : 0, v) : to > 0 ? Math.min(Math.max(to, r.goal), v) : v);
   }
-  function at(h, k) { const r = ruleAt(h, k); return r.grow ? { ...r, goal: goalAt(r, k) } : r; }
+  // "Ile razy" grows the same way (whole numbers, at most 12 buttons); a step of a list has its own number (n) and its own growth
+  const COUNT_MAX = 12;
+  const growTarget = (r, k) => Math.min(COUNT_MAX, Math.max(1, Math.round(goalAt({ goal: r.target, grow: r.grow }, k))));
+  function at(h, k) {
+    const r = ruleAt(h, k);
+    if (r.type === "steps") return (r.steps || []).some(x => x.grow) ? { ...r, steps: r.steps.map(x => (x.grow ? { ...x, n: goalAt({ goal: x.n, grow: x.grow }, k) } : x)) } : r;
+    return !r.grow ? r : r.type === "count" ? { ...r, target: growTarget(r, k) } : { ...r, goal: goalAt(r, k) };
+  }
 
   /* sleep written down in Sen: day of waking up -> {h: hours, bed, wake} */
   let nights = new Map();
@@ -293,6 +300,7 @@
       : h.type === "time" ? `${h.dir === "max" ? "najwyżej" : "co najmniej"} ${fmtMin(h.goal)}`
       : `${h.dir === "max" ? "najwyżej" : "co najmniej"} ${fmtNum(h.goal)} ${h.unit || ""}`.trim();
     if (h.type === "project") return s;
+    if (h.type === "steps" && (h.steps || []).some(x => x.grow)) s += " · coraz trudniej";
     if (h.grow) s += ` · ${GROW_EVERY[h.grow.every] || `co ${h.grow.every} dni`} ${h.dir === "max" ? "−" : "+"}${h.type === "time" ? fmtMin(h.grow.add) : fmtNum(h.grow.add)}`;
     if (h.every && h.every.n > 1) s += h.every.n === 2 ? " · co drugi dzień" : ` · co ${h.every.n} dni`;
     else if (Array.isArray(h.days) && h.days.length && h.days.length < 7) s += " · " + [...h.days].sort().map(d => DOW_SHORT[d]).join(", ");
@@ -682,7 +690,8 @@
       const got = Array.isArray(v) ? v : [], n = h.steps.filter(x => got.includes(x.id)).length, un = openSteps.has(h.id);
       ctl = `<div class="h-st"><button class="h-all${done ? " on" : ""}" data-act="stepsAll" data-h="${h.id}" aria-pressed="${done}">${done ? "✓ Wszystko zrobione" : "Odhacz wszystko"}</button>
         <button class="h-more" data-act="stepsOpen" data-h="${h.id}" aria-expanded="${un}"><span>Kroki</span> ${n}/${h.steps.length} <span aria-hidden="true">${un ? "▴" : "▾"}</span></button></div>
-        ${un ? `<div class="h-steps">${h.steps.map(x => `<button class="h-stp${got.includes(x.id) ? " on" : ""}" data-act="step" data-h="${h.id}" data-s="${esc(x.id)}" aria-pressed="${got.includes(x.id)}"><i aria-hidden="true">${got.includes(x.id) ? "✓" : ""}</i><span>${esc(x.name)}</span></button>`).join("")}</div>` : ""}
+        ${un ? `<div class="h-steps">${h.steps.map(x => `<button class="h-stp${got.includes(x.id) ? " on" : ""}" data-act="step" data-h="${h.id}" data-s="${esc(x.id)}" aria-pressed="${got.includes(x.id)}"><i aria-hidden="true">${got.includes(x.id) ? "✓" : ""}</i><span>${esc(x.name)}</span>${x.n > 0 ? `<b class="h-stn" translate="no">${stepNum(x)}</b>` : ""}</button>`).join("")}</div>`
+          : h.steps.some(x => x.n > 0) ? `<p class="h-tprog meta" translate="no">${h.steps.filter(x => x.n > 0).map(x => `${esc(x.name)}: ${stepNum(x)}`).join(" · ")}</p>` : ""}
         ${n && !done ? `<p class="h-tprog meta">${h.whole ? "Liczy się tylko komplet kroków." : `Liczy się jako ${Math.round(s * 100)}%, ale seria się przerywa, jeśli nie zrobisz reszty.`}</p>` : ""}`;
     } else if (h.auto === "sleep" && (S.log[selDay] || {})[h.id] === undefined && nightOf(selDay)) {
       const n = nightOf(selDay), chk = (ok, t) => `<span class="h-chk${ok ? " ok" : ""}"><i aria-hidden="true">${ok ? "✓" : "✕"}</i> <span>${t}</span></span>`;
@@ -928,7 +937,24 @@
     return `<section class="panel"><h3>Ostatnie notatki</h3><ul class="h-notes">${ks.map(k => `<li><span class="meta">${esc(longDate.format(fromKey(k)))}</span><p>${esc(S.notes[k])}</p></li>`).join("")}</ul></section>`;
   }
 
+  // "11 powt." of a step
+  const stepNum = x => esc(`${fmtNum(x.n)} ${x.unit || ""}`.trim());
+
   /* ----- add / edit form ----- */
+  const GROW_OPTS = sel => [[1, "codziennie"], [7, "co tydzień"], [14, "co 2 tygodnie"], [30, "co miesiąc"]].map(([n, l]) => `<option value="${n}" ${sel === n ? "selected" : ""}>${l}</option>`).join("");
+  const numVal = (n, or) => (Number.isFinite(n) ? fmtNum(n) : or);
+  // one step: a name, and when unfolded its own number that can grow
+  function stepRow(x, i) {
+    const g = x.grow, nr = i + 1;
+    return `<div class="h-sbox" data-id="${esc(x.id)}"><div class="h-srow"><input class="hf-step" maxlength="40" value="${esc(x.name)}" placeholder="np. ${["Umycie twarzy", "Krem"][i] || "kolejny krok"}" aria-label="Krok ${nr}"><button type="button" class="icon-btn" data-act="fsDel" data-i="${i}" aria-label="Usuń krok ${nr}">×</button></div>
+          <details class="h-smore" ${x.open || x.n !== undefined || g ? "open" : ""}><summary>Ile i coraz trudniej</summary>
+            <div class="fld-row"><label class="fld"><span>Ile (nie musisz)</span><input class="hf-sn" inputmode="decimal" value="${numVal(x.n, "")}" placeholder="10"></label>
+              <label class="fld"><span>Jednostka</span><input class="hf-su" maxlength="12" value="${esc(x.unit || "")}" placeholder="powt., min, km"></label></div>
+            <label class="h-chkrow"><input type="checkbox" class="hf-sg" ${g ? "checked" : ""}><span><b>Coraz trudniej</b></span></label>
+            <div class="fld-row hf-sgrow" ${g ? "" : "hidden"}><label class="fld"><span>Jak często</span><select class="hf-sge">${GROW_OPTS(g ? g.every : 1)}</select></label>
+              <label class="fld"><span>O ile</span><input class="hf-sga" inputmode="decimal" value="${g ? numVal(g.add, "") : "1"}"></label>
+              <label class="fld"><span>Zatrzymaj na (nie musisz)</span><input class="hf-sgt" inputmode="decimal" value="${g ? numVal(g.to, "") : ""}"></label></div></details></div>`;
+  }
   function formView() {
     const old = mode.id ? findH(mode.id) : null;
     const T0 = todayKey(), f = mode.draft || (old && at(old, T0)) || { name: "", type: "count", target: 2, dir: "min", goal: 1, unit: "", step: 1, color: S.habits.length % COLORS, icon: "", days: [0, 1, 2, 3, 4, 5, 6] };
@@ -962,7 +988,7 @@
         <label class="fld"><span>Krok + / −</span><input id="hfStep" inputmode="decimal" value="${fmtNum(Number.isFinite(f.step) && f.step > 0 ? f.step : 1)}"></label>
       </div>
       <div class="fld" ${t === "steps" ? "" : "hidden"} id="hfSteps"><span>Kroki</span>
-        ${(f.steps && f.steps.length ? f.steps : [{ id: "s1", name: "" }, { id: "s2", name: "" }]).map((x, i) => `<div class="h-srow"><input class="hf-step" data-id="${esc(x.id)}" maxlength="40" value="${esc(x.name)}" placeholder="np. ${["Umycie twarzy", "Krem"][i] || "kolejny krok"}" aria-label="Krok ${i + 1}"><button type="button" class="icon-btn" data-act="fsDel" data-i="${i}" aria-label="Usuń krok ${i + 1}">×</button></div>`).join("")}
+        ${(f.steps && f.steps.length ? f.steps : [{ id: "s1", name: "" }, { id: "s2", name: "" }]).map(stepRow).join("")}
         <button type="button" class="btn" data-act="fsAdd">+ Dodaj krok</button>
         <p class="meta">Jednym stuknięciem odhaczysz wszystko. Po rozwinięciu listy możesz odznaczyć to, czego nie było. Wtedy dzień liczy się częściowo, ale seria się przerywa.</p></div>
       <div class="fld-row" ${t === "project" ? "" : "hidden"} id="hfProject">
@@ -976,7 +1002,7 @@
         <label class="h-chkrow" id="hfWholeRow"><input type="checkbox" id="hfWhole" ${f.whole ? "checked" : ""}><span><b>Liczy się tylko cały cel</b><span class="meta">Bez tego połowa celu dodaje połowę do wyniku dnia. Seria i tak wymaga całego celu.</span></span></label>
         <div id="hfGrowBox"><label class="h-chkrow"><input type="checkbox" id="hfGrow" ${f.grow ? "checked" : ""}><span><b>Coraz trudniej</b><span class="meta">Cel sam się zmienia: „co najmniej” rośnie, a „najwyżej” maleje.</span></span></label>
           <div class="fld-row" id="hfGrowRow" ${f.grow ? "" : "hidden"}>
-            <label class="fld"><span>Jak często</span><select id="hfGEvery">${[[1, "codziennie"], [7, "co tydzień"], [14, "co 2 tygodnie"], [30, "co miesiąc"]].map(([n, l]) => `<option value="${n}" ${(f.grow ? f.grow.every : 7) === n ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+            <label class="fld"><span>Jak często</span><select id="hfGEvery">${GROW_OPTS(f.grow ? f.grow.every : 7)}</select></label>
             <label class="fld"><span>O ile</span><input id="hfGAdd" inputmode="decimal" value="${f.grow && Number.isFinite(f.grow.add) ? fmtNum(f.grow.add) : "2"}"></label>
             <label class="fld"><span>Zatrzymaj na (nie musisz)</span><input id="hfGTo" inputmode="decimal" value="${f.grow && f.grow.to > 0 ? fmtNum(f.grow.to) : ""}"></label></div></div>
         <div id="hfSleepBox"><label class="h-chkrow"><input type="checkbox" id="hfAuto" ${f.auto === "sleep" ? "checked" : ""}><span><b>Bierz godziny z zakładki Sen</b><span class="meta">Zapisana noc sama wpisze się w ten nawyk.</span></span></label>
@@ -1005,7 +1031,14 @@
   }
   // read the form into a plain object (used for saving and for keeping input across re-renders)
   function readForm() {
-    const num = id => { const x = Number(String($(id).value).replace(",", ".").trim()); return isFinite(x) ? x : NaN; };
+    const parse = v => { const x = Number(String(v).replace(",", ".").trim()); return isFinite(x) ? x : NaN; }, num = id => parse($(id).value);
+    const stepOf = b => {
+      const e = c => b.querySelector(c), n = e(".hf-sn").value.trim(), to = e(".hf-sgt").value.trim(), x = { id: b.dataset.id, name: e(".hf-step").value.trim() };
+      if (n) x.n = parse(n); if (e(".hf-su").value.trim()) x.unit = e(".hf-su").value.trim();
+      if (e(".hf-sg").checked) x.grow = { every: Number(e(".hf-sge").value), add: parse(e(".hf-sga").value), ...(to ? { to: parse(to) } : {}) };
+      if (e("details").open) x.open = true;
+      return x;
+    };
     return {
       name: $("hfName").value.trim(), icon: $("hfIcon").value.trim(),
       type: document.querySelector('input[name="hfType"]:checked').value,
@@ -1013,7 +1046,7 @@
       target: Math.round(num("hfTarget")), dir: $("hfDir").value, goal: num("hfGoal"), unit: $("hfUnit").value.trim(), step: num("hfStep"),
       tdir: $("hfTDir").value, tgoal: parseMinutes($("hfTGoal").value), tstep: Number($("hfTStep").value),
       days: [...document.querySelectorAll('input[name="hfDay"]:checked')].map(x => Number(x.value)),
-      steps: [...document.querySelectorAll(".hf-step")].map(x => ({ id: x.dataset.id, name: x.value.trim() })),
+      steps: [...document.querySelectorAll("#hfSteps .h-sbox")].map(stepOf),
       total: num("hfTotal"), punit: $("hfPUnit").value.trim(), until: $("hfUntil").value, start: num("hfStart"), pstep: num("hfPStep"),
       whole: $("hfWhole").checked, auto: $("hfAuto").checked ? "sleep" : undefined, bedBy: $("hfBed").value, wakeBy: $("hfWake").value,
       grow: $("hfGrow").checked ? { every: Number($("hfGEvery").value), add: num("hfGAdd"), to: $("hfGTo").value.trim() ? num("hfGTo") : null } : null,
@@ -1026,10 +1059,11 @@
   }
   // which parts of the form belong to a kind of habit
   function showFor(t) {
-    const on = (id, v) => { $(id).hidden = !v; }, num = t === "amount" || t === "time";
+    const on = (id, v) => { $(id).hidden = !v; }, num = t === "amount" || t === "time" || t === "count";
     on("hfCount", t === "count"); on("hfAmount", t === "amount"); on("hfTime", t === "time"); on("hfSteps", t === "steps"); on("hfProject", t === "project");
     on("hfExtra", t !== "bool" && t !== "project"); on("hfGrowBox", num); on("hfSleepBox", t === "amount"); on("hfSched", t !== "project");
   }
+  const sameGrow = (a, b) => a.every === b.every && a.add === b.add && (a.to || null) === (b.to || null);
   function submitForm() {
     const f = readForm();
     const err = m => { $("hfErr").textContent = m; $("hfErr").hidden = false; };
@@ -1059,19 +1093,39 @@
       else if (old && (old.auto || old.noAuto)) h.noAuto = true;
     } else if (f.type === "steps") {
       const st = f.steps.filter(x => x.name); if (st.length < 2) return err("Wpisz przynajmniej dwa kroki.");
-      h.steps = st;
+      h.steps = [];
+      for (const { open, ...x } of st) {
+        if (x.n !== undefined && !(x.n > 0)) return err(`Krok „${x.name}”: liczba musi być większa od zera.`);
+        if (x.n === undefined) delete x.unit;
+        if (x.grow) {
+          if (x.n === undefined) return err(`Krok „${x.name}”: wpisz, od ilu zaczynasz.`);
+          if (!(x.grow.add > 0)) return err(`Krok „${x.name}”: wpisz, o ile ma rosnąć.`);
+          if (x.grow.to !== undefined && !(x.grow.to > x.n)) return err(`Krok „${x.name}”: granica musi być większa niż dzisiejsza liczba.`);
+          // nothing changed in this step: the days already counted stay
+          const o = old && old.type === "steps" && old.steps.find(y => y.id === x.id), now = o && at(old, T).steps.find(y => y.id === x.id);
+          if (o && o.grow && sameGrow(o.grow, x.grow) && now.n === x.n) { x.n = o.n; x.grow = { ...o.grow }; }
+          else x.grow = { from: T, ...x.grow };
+        }
+        h.steps.push(x);
+      }
     } else if (f.type === "project") {
       if (!(f.total > 0)) return err("Wpisz, ile razem chcesz zrobić, np. 320.");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(f.until) || (!old && f.until < T)) return err("Wybierz termin, nie wcześniejszy niż dziś.");
       h.total = f.total; h.unit = f.punit; h.until = f.until; h.start = f.start > 0 ? f.start : 0; h.step = f.pstep > 0 ? f.pstep : 1;
     }
     if (f.whole && planned && f.type !== "bool") h.whole = true;
+    if (f.grow && f.type === "count") {
+      if (!(f.grow.add >= 1 && Number.isInteger(f.grow.add))) return err("Coraz trudniej: wpisz, o ile razy więcej, np. 1.");
+      if (f.grow.to !== null && !(Number.isInteger(f.grow.to) && f.grow.to > h.target && f.grow.to <= COUNT_MAX)) return err("Coraz trudniej: granica musi być większa niż dzisiejszy cel i nie większa niż 12.");
+      h.grow = { from: T, every: f.grow.every, add: f.grow.add, ...(f.grow.to !== null ? { to: f.grow.to } : {}) };
+      if (old && old.type === "count" && old.grow && sameGrow(old.grow, h.grow) && at(old, T).target === h.target) { h.target = old.target; h.grow = { ...old.grow }; }
+    }
     if (f.grow && (f.type === "amount" || f.type === "time")) {
       if (!(f.grow.add > 0)) return err("Coraz trudniej: wpisz, o ile zmienia się cel.");
       if (f.grow.to !== null && !(h.dir === "max" ? f.grow.to >= 0 && f.grow.to < h.goal : f.grow.to > h.goal)) return err("Coraz trudniej: granica musi być dalej niż dzisiejszy cel.");
       h.grow = { from: T, every: f.grow.every, add: f.grow.add, ...(f.grow.to !== null ? { to: f.grow.to } : {}) };
       // nothing changed here: the weeks already counted stay
-      const o = old && old.type === f.type && old.dir === h.dir && old.grow, same = o && o.every === h.grow.every && o.add === h.grow.add && (o.to || null) === (h.grow.to || null) && at(old, T).goal === h.goal;
+      const o = old && old.type === f.type && old.dir === h.dir && old.grow, same = o && sameGrow(o, h.grow) && at(old, T).goal === h.goal;
       if (same) { h.goal = old.goal; h.grow = { ...old.grow }; }
     }
     // changed rules work from today: the old ones are kept for the days before
@@ -1213,6 +1267,7 @@
     }
     if (t.name === "hfType") { showFor(t.value); }
     if (t.name === "hfPlan") { $("hfEveryRow").hidden = t.value !== "every"; $("hfWeekRow").hidden = t.value === "every"; }
+    if (t.classList && t.classList.contains("hf-sg")) t.closest(".h-sbox").querySelector(".hf-sgrow").hidden = !t.checked;
     if (t.id === "hfGrow") $("hfGrowRow").hidden = !t.checked;
     if (t.id === "hfAuto") { $("hfSleepRow").hidden = !t.checked; if (t.checked) { $("hfWhole").checked = true; $("hfUnit").value = "godz."; } }
   }

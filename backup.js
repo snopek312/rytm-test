@@ -140,7 +140,7 @@
         ids.add(x.id);
         if (x.type === "count" && !(Number.isInteger(x.target) && x.target >= 1)) errors.push(`Nawyk „${x.name}”: zła liczba powtórzeń.`);
         if ((x.type === "amount" || x.type === "time") && !(x.goal > 0)) errors.push(`Nawyk „${x.name}”: zły cel.`);
-        if (x.type === "steps" && !(Array.isArray(x.steps) && x.steps.length && x.steps.every(t => isObj(t) && typeof t.id === "string" && typeof t.name === "string"))) errors.push(`Nawyk „${x.name}”: zła lista kroków.`);
+        if (x.type === "steps" && !(Array.isArray(x.steps) && x.steps.length && x.steps.every(t => isObj(t) && typeof t.id === "string" && typeof t.name === "string" && (t.n === undefined || t.n > 0) && (t.grow === undefined || (isObj(t.grow) && DAY.test(t.grow.from || "") && t.grow.every >= 1 && t.grow.add > 0 && t.n > 0))))) errors.push(`Nawyk „${x.name}”: zła lista kroków.`);
         if (x.type === "project" && !(x.total > 0 && DAY.test(x.until || ""))) errors.push(`Nawyk „${x.name}”: zły cel.`);
         if (x.hist !== undefined && !(Array.isArray(x.hist) && x.hist.every(t => isObj(t) && DAY.test(t.until || "") && isObj(t.rule)))) errors.push(`Nawyk „${x.name}”: zła historia zmian.`);
       }

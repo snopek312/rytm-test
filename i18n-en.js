@@ -2,6 +2,16 @@
 // for the user's own names, dates and numbers (in the order they come; "{0}", "{1}"… put them in another order).
 // Made from the texts the tests show on the screen; i18n.js leaves a text it does not know as it is. Yard versions added on 25.10.2026; event end and place added on 4.12.2026.
 window.RytmI18nEN = {
+  "Ile i coraz trudniej": "How much, harder and harder",
+  "Ile (nie musisz)": "How much (optional)",
+  "powt., min, km": "reps, min, km",
+  "coraz trudniej": "harder and harder",
+  "Krok „{}”: liczba musi być większa od zera.": "Step “{}”: the number must be above zero.",
+  "Krok „{}”: wpisz, od ilu zaczynasz.": "Step “{}”: enter the number you start from.",
+  "Krok „{}”: wpisz, o ile ma rosnąć.": "Step “{}”: enter how much it should grow.",
+  "Krok „{}”: granica musi być większa niż dzisiejsza liczba.": "Step “{}”: the limit must be above today's number.",
+  "Coraz trudniej: wpisz, o ile razy więcej, np. {}.": "Harder and harder: enter how many more times, e.g. {}.",
+  "Coraz trudniej: granica musi być większa niż dzisiejszy cel i nie większa niż {}.": "Harder and harder: the limit must be above today's goal and at most {}.",
   "codziennie": "every day",
   "codziennie +{}": "every day +{}",
   "codziennie −{}": "every day −{}",

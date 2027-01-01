@@ -1039,6 +1039,9 @@ i.saved{background:var(--rope)!important;border-color:var(--rope)!important}
 .h-plog{list-style:none;margin:0;padding:0}.h-plog li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
 .h-srow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-bottom:6px}
 .h-extra{display:flex;flex-direction:column;gap:10px}
+.h-sbox{border:1.5px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px}.h-sbox .h-srow{margin:0}
+.h-smore summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;color:var(--accent);font-weight:600;font-size:.9rem;list-style:none}.h-smore summary::-webkit-details-marker{display:none}.h-smore summary::before{content:"+"}.h-smore[open] summary::before{content:"−"}.h-smore .h-chkrow{margin:10px 0;min-height:24px;align-items:center}
+.h-stn{margin-left:auto;flex:none;font-family:var(--f-display)}
 .h-chkrow{display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin-bottom:6px}.h-chkrow input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--accent)}.h-chkrow>span{display:flex;flex-direction:column}
 .fld-row>p,.fld-row>.wide{grid-column:1/-1;margin:0}
 /* iPhone gives date and time fields their own fixed width, so they ran over the next field */
@@ -2953,7 +2956,7 @@ function userStrings(){
     for(const [k, x] of Object.entries(v)) walk(x, deep || USER_FIELDS.has(k));
   };
   const H = Habits._state ? Habits._state() : null;
-  if(H) walk({ habits: (H.habits || []).map(h=>({ name: h.name, unit: h.unit, note: (h.steps || []).map(x=>x.name) })), notes: H.notes, skips: H.skips }, false);
+  if(H) walk({ habits: (H.habits || []).map(h=>({ name: h.name, unit: h.unit, note: (h.steps || []).flatMap(x=>x.unit ? [x.name, x.unit] : [x.name]) })), notes: H.notes, skips: H.skips }, false);
   // the app's own category names (Urodziny, Zawody…) are not the user's: they are translated
   for(const m of [School, Records, Goals, Portfolio, Study, Plan, Homework, Birthdays, Analysis, Meets]) { try{ const st = m.exportState(); if(m === Plan) delete st.cats; walk(st, false); }catch(e){} }
   return out;
