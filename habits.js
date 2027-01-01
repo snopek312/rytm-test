@@ -298,7 +298,7 @@
     else if (Array.isArray(h.days) && h.days.length && h.days.length < 7) s += " · " + [...h.days].sort().map(d => DOW_SHORT[d]).join(", ");
     return s;
   }
-  const GROW_EVERY = { 7: "co tydzień", 14: "co 2 tygodnie", 30: "co miesiąc" };
+  const GROW_EVERY = { 1: "codziennie", 7: "co tydzień", 14: "co 2 tygodnie", 30: "co miesiąc" };
 
   const core = { dayKey, fromKey, addDays, todayKey, dowOf, score, isDone, scheduled, isSkipped, since, daySummary, streak, bestStreak, rate, overall, firstDay, spanDays, describe, fmtMin, parseMinutes,
     at, ruleAt, goalAt, val, active, isProject, walk, rateIn, project, reasons, links, yearSummary, setNights, nightOf, hourChecks, BADGES, SHIELD_FROM, LINK_MIN };
@@ -968,7 +968,7 @@
       <div class="fld-row" ${t === "project" ? "" : "hidden"} id="hfProject">
         <label class="fld"><span>Ile razem</span><input id="hfTotal" inputmode="decimal" value="${Number.isFinite(f.total) ? fmtNum(f.total) : ""}" placeholder="320"></label>
         <label class="fld"><span>Czego</span><input id="hfPUnit" maxlength="12" value="${esc(t === "project" ? f.unit || "" : "")}" placeholder="stron, km, zadań"></label>
-        <label class="fld"><span>Do kiedy</span><input id="hfUntil" type="date" value="${esc(f.until || addDays(T0, 30))}"></label>
+        <label class="fld wide"><span>Do kiedy</span><input id="hfUntil" type="date" value="${esc(f.until || addDays(T0, 30))}"></label>
         <label class="fld"><span>Już mam</span><input id="hfStart" inputmode="decimal" value="${Number.isFinite(f.start) ? fmtNum(f.start) : "0"}"></label>
         <label class="fld"><span>Krok + / −</span><input id="hfPStep" inputmode="decimal" value="${t === "project" && f.step > 0 ? fmtNum(f.step) : "1"}"></label>
         <p class="meta">Dodajesz, kiedy chcesz, a aplikacja liczy, ile wychodzi na dzień. Ten cel nie wpływa na wynik dnia ani na serie.</p></div>
@@ -976,7 +976,7 @@
         <label class="h-chkrow" id="hfWholeRow"><input type="checkbox" id="hfWhole" ${f.whole ? "checked" : ""}><span><b>Liczy się tylko cały cel</b><span class="meta">Bez tego połowa celu dodaje połowę do wyniku dnia. Seria i tak wymaga całego celu.</span></span></label>
         <div id="hfGrowBox"><label class="h-chkrow"><input type="checkbox" id="hfGrow" ${f.grow ? "checked" : ""}><span><b>Coraz trudniej</b><span class="meta">Cel sam się zmienia: „co najmniej” rośnie, a „najwyżej” maleje.</span></span></label>
           <div class="fld-row" id="hfGrowRow" ${f.grow ? "" : "hidden"}>
-            <label class="fld"><span>Jak często</span><select id="hfGEvery">${[[7, "co tydzień"], [14, "co 2 tygodnie"], [30, "co miesiąc"]].map(([n, l]) => `<option value="${n}" ${f.grow && f.grow.every === n ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+            <label class="fld"><span>Jak często</span><select id="hfGEvery">${[[1, "codziennie"], [7, "co tydzień"], [14, "co 2 tygodnie"], [30, "co miesiąc"]].map(([n, l]) => `<option value="${n}" ${(f.grow ? f.grow.every : 7) === n ? "selected" : ""}>${l}</option>`).join("")}</select></label>
             <label class="fld"><span>O ile</span><input id="hfGAdd" inputmode="decimal" value="${f.grow && Number.isFinite(f.grow.add) ? fmtNum(f.grow.add) : "2"}"></label>
             <label class="fld"><span>Zatrzymaj na (nie musisz)</span><input id="hfGTo" inputmode="decimal" value="${f.grow && f.grow.to > 0 ? fmtNum(f.grow.to) : ""}"></label></div></div>
         <div id="hfSleepBox"><label class="h-chkrow"><input type="checkbox" id="hfAuto" ${f.auto === "sleep" ? "checked" : ""}><span><b>Bierz godziny z zakładki Sen</b><span class="meta">Zapisana noc sama wpisze się w ten nawyk.</span></span></label>

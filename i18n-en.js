@@ -2,6 +2,11 @@
 // for the user's own names, dates and numbers (in the order they come; "{0}", "{1}"… put them in another order).
 // Made from the texts the tests show on the screen; i18n.js leaves a text it does not know as it is. Yard versions added on 25.10.2026; event end and place added on 4.12.2026.
 window.RytmI18nEN = {
+  "codziennie": "every day",
+  "codziennie +{}": "every day +{}",
+  "codziennie −{}": "every day −{}",
+  "codziennie +{} min": "every day +{} min",
+  "codziennie −{} min": "every day −{} min",
   "Co ile dni": "Every how many days",
   "Procent zrobionych nawyków:": "Share of habits done:",
   "Procent przyjemnych dni:": "Share of pleasant days:",
