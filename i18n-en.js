@@ -2,6 +2,13 @@
 // for the user's own names, dates and numbers (in the order they come; "{0}", "{1}"… put them in another order).
 // Made from the texts the tests show on the screen; i18n.js leaves a text it does not know as it is. Yard versions added on 25.10.2026; event end and place added on 4.12.2026.
 window.RytmI18nEN = {
+  "Jakie uczucia były tego dnia?": "What did you feel that day?",
+  "Dzień nastroju": "Day of the mood",
+  "Godzina nastroju": "Time of the mood",
+  "Którego dnia": "Which day",
+  "Wybierz dzień nie późniejszy niż dziś.": "Choose a day no later than today.",
+  "Uzupełnij wcześniejszy dzień": "Fill in an earlier day",
+  "Wczoraj": "Yesterday",
   "Ile i coraz trudniej": "How much, harder and harder",
   "Ile (nie musisz)": "How much (optional)",
   "powt., min, km": "reps, min, km",

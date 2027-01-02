@@ -116,21 +116,35 @@
   const chip = n => `<span class="md-chip q${F[n].q}">${esc(n)}</span>`;
 
   /* ---------- the palette: a map to move around, over the whole screen ---------- */
-  let sel = [], palDay = null, lastTap = null;
+  let sel = [], palDay = null, palTime = null, lastTap = null;      // palTime: only for a past day (today = now)
+  const PAST_TIME = "20:00";
+  // for which day the mood is written: today, yesterday or any earlier one with an hour
+  function when() {
+    const T = today(), past = palDay !== T, h = $("mdTitle"), el = $("mdWhen"); if (!el) return;
+    h.textContent = past ? "Jakie uczucia były tego dnia?" : "Co teraz czujesz?";
+    el.innerHTML = `${[[T, "Dziś"], [addDays(T, -1), "Wczoraj"]].map(([k, l]) => `<button type="button" class="chip" data-mdact="day" data-k="${k}" aria-pressed="${palDay === k}">${l}</button>`).join("")}
+      <input type="date" id="mdDate" value="${palDay}" max="${T}" aria-label="Dzień nastroju">${past ? `<input type="time" id="mdTime" value="${palTime}" aria-label="Godzina nastroju">` : ""}`;
+  }
+  function onWhen(e) {
+    const v = e.target.value;
+    if (e.target.id === "mdDate") { if (DAY.test(v) && v <= today()) palDay = v; else if (v) say().info("Wybierz dzień nie późniejszy niż dziś."); when(); }
+    if (e.target.id === "mdTime") { if (HM.test(v)) palTime = v; else when(); }
+  }
   function open(day) {
     if (!canWrite()) return;
-    sel = []; lastTap = null; palDay = day || today();
+    sel = []; lastTap = null; palDay = day && day <= today() ? day : today(); palTime = PAST_TIME;
     let el = $("moodPal");
-    if (!el) { el = doc.createElement("div"); el.id = "moodPal"; doc.body.appendChild(el); el.addEventListener("click", onPal); el.addEventListener("input", e => { if (e.target.id === "mdFind") find(e.target.value); }); }
+    if (!el) { el = doc.createElement("div"); el.id = "moodPal"; doc.body.appendChild(el); el.addEventListener("click", onPal); el.addEventListener("input", e => { if (e.target.id === "mdFind") find(e.target.value); }); el.addEventListener("change", onWhen); }
     el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Paleta uczuć");
     const cells = Object.values(F).sort((a, b) => a.r - b.r || a.c - b.c).map(x => `<button type="button" class="md-b q${x.q}" data-md="${esc(x.name)}" aria-pressed="false" style="grid-column:${x.c + 1};grid-row:${x.r + 1}"><span>${esc(x.name)}</span></button>`).join("");
-    el.innerHTML = `<div class="md-top"><div class="md-head"><button type="button" class="btn link" data-mdact="close">Anuluj</button><h2>Co teraz czujesz?</h2></div>
+    el.innerHTML = `<div class="md-top"><div class="md-head"><button type="button" class="btn link" data-mdact="close">Anuluj</button><h2 id="mdTitle"></h2></div>
+        <div class="md-when" id="mdWhen" role="group" aria-label="Którego dnia"></div>
         <input type="search" id="mdFind" placeholder="Szukaj uczucia…" aria-label="Szukaj uczucia" autocomplete="off">
         <div class="md-jump">${QS.map(q => `<button type="button" class="md-j q${q}" data-mdact="jump" data-q="${q}">${QN[q]}</button>`).join("")}</div></div>
       <div class="md-map" id="mdMap" tabindex="0" aria-label="Mapa uczuć: w prawo przyjemniej, w górę więcej energii"><div class="md-grid">${cells}</div></div>
       <div class="md-foot" id="mdFoot"></div>`;
     el.hidden = false; doc.body.classList.add("md-open");
-    foot(); const m = $("mdMap"); m.scrollLeft = (m.scrollWidth - m.clientWidth) / 2; m.scrollTop = (m.scrollHeight - m.clientHeight) / 2;
+    when(); foot(); const m = $("mdMap"); m.scrollLeft = (m.scrollWidth - m.clientWidth) / 2; m.scrollTop = (m.scrollHeight - m.clientHeight) / 2;
   }
   function closePal() { const el = $("moodPal"); if (el) { el.hidden = true; el.innerHTML = ""; } if (doc.body) doc.body.classList.remove("md-open"); }
   function foot() {
@@ -161,12 +175,17 @@
     }
     const a = b.dataset.mdact;
     if (a === "close") closePal();
+    else if (a === "day") { palDay = b.dataset.k; when(); }
     else if (a === "jump") { const q = b.dataset.q; centre([...$("moodPal").querySelectorAll(".md-b")].find(x => { const f = F[x.dataset.md]; return f.q === q && f.c % 6 === (f.c < 6 ? 3 : 2) && f.r % 6 === 2; })); }
     else if (a === "save" && sel.length) {
       const d = now(), prev = exportState(), next = exportState();
-      const e2 = Object.assign({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: palDay, time: palDay === today() ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : "12:00", f: sel.slice(), note: $("mdNote") ? $("mdNote").value.trim() : "" }, choose(sel, S.items));
+      const e2 = Object.assign({ id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: palDay, time: palDay === today() ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : palTime, f: sel.slice(), note: $("mdNote") ? $("mdNote").value.trim() : "" }, choose(sel, S.items));
       next.items.push(e2);
-      if (save(next, "Zapisano nastrój.", prev)) { closePal(); if (P.saved) P.saved(e2); }
+      if (save(next, "Zapisano nastrój.", prev)) {
+        // an older day is further down the list: unfold it that far, so the comment can be seen
+        shown = Math.max(shown, S.items.length - S.items.findIndex(x => x.id === e2.id));
+        closePal(); if (P.saved) P.saved(e2);
+      }
     }
   }
 
@@ -189,7 +208,7 @@
     const T = today(), y0 = T.slice(0, 4) + "-01-01", st = stats(S.items, y0, T), list = S.items.slice().reverse(), dis = canWrite() ? "" : "disabled";
     const start = addDays(T, -((parseDay(T).getDay() + 6) % 7) - 77), on = {}; for (const e of S.items) (on[e.date] = on[e.date] || []).push(...e.f);
     let cells = ""; for (let i = 0; i < 84; i++) { const k = addDays(start, i); cells += `<i class="${k > T ? "fut" : on[k] ? "q" + quarter(on[k]) : "none"}" style="grid-column:${Math.floor(i / 7) + 1};grid-row:${i % 7 + 1}" title="${esc(fmtShort.format(parseDay(k)))}"></i>`; }
-    return `<section class="panel md-start"><h2>Jak się czujesz?</h2><p class="meta">Nazwanie uczuć pomaga je zrozumieć i trochę osłabia te trudne. Możesz wpisać nastrój kilka razy dziennie.</p><button type="button" class="btn primary" data-mood="open" data-k="${T}" ${dis}>Otwórz paletę uczuć</button></section>
+    return `<section class="panel md-start"><h2>Jak się czujesz?</h2><p class="meta">Nazwanie uczuć pomaga je zrozumieć i trochę osłabia te trudne. Możesz wpisać nastrój kilka razy dziennie.</p><button type="button" class="btn primary" data-mood="open" data-k="${T}" ${dis}>Otwórz paletę uczuć</button> <button type="button" class="btn" data-mood="open" data-k="${addDays(T, -1)}" ${dis}>Uzupełnij wcześniejszy dzień</button></section>
       ${list.length ? `<section class="md-list">${list.slice(0, shown).map(e => entryHtml(e, true)).join("")}${list.length > shown ? `<button type="button" class="btn" data-mood="more">Pokaż starsze</button>` : ""}</section>
       <section class="panel"><h3>Kolory ostatnich 12 tygodni</h3><div class="h-cal-wrap md-cal"><div class="h-cal-dows">${["pn", "wt", "śr", "cz", "pt", "sb", "nd"].map(d => `<span>${d}</span>`).join("")}</div><div class="h-cal">${cells}</div></div>
         <div class="h-legend">${QS.map(q => `<span><i class="q${q}"></i>${QN[q]}</span>`).join("")}</div></section>
