@@ -185,7 +185,7 @@
     // the parts added on 17–18.10.2026 (optional): the shape only; each module cleans the details when it loads them
     const part = (k, name, ok) => { const v = d[k]; if (v !== undefined && v !== null && !(isObj(v) && ok(v))) errors.push(`Część „${name}” ma zły format.`); };
     const box = b => isObj(b) && typeof b.salt === "string" && typeof b.iv === "string" && typeof b.ct === "string" && Number.isInteger(b.iter);
-    part("plan", "kalendarz i plan lekcji", v => Array.isArray(v.events) && (v.lessons === undefined || isObj(v.lessons)) && (v.bells === undefined || Array.isArray(v.bells)) && (v.cats === undefined || Array.isArray(v.cats)));
+    part("plan", "kalendarz i plan lekcji", v => Array.isArray(v.events) && (v.lessons === undefined || isObj(v.lessons)) && (v.bells === undefined || Array.isArray(v.bells)) && (v.cats === undefined || Array.isArray(v.cats)) && (v.free === undefined || Array.isArray(v.free)) && (v.noHol === undefined || Array.isArray(v.noHol)));
     part("goals", "cele", v => Array.isArray(v.goals) && v.goals.every(x => isObj(x) && typeof x.id === "string" && typeof x.title === "string" && Array.isArray(x.steps)));
     part("portfolio", "portfolio", v => Array.isArray(v.activities) && Array.isArray(v.awards));
     part("homework", "zadania domowe", v => Array.isArray(v.items) && v.items.every(x => isObj(x) && typeof x.id === "string" && typeof x.text === "string"));

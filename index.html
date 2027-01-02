@@ -1745,6 +1745,10 @@ rect.ci-int,i.ci-int{fill:var(--accent);background:var(--accent)}
 .pl-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .pl-dow{text-align:center;font-size:.72rem;color:var(--muted);font-weight:600;text-transform:uppercase}
 .pl-cell{min-height:46px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:5px 2px;font:inherit;font-size:.85rem;cursor:pointer}
+.pl-cell.free{background:color-mix(in srgb,var(--good) 20%,var(--bg))}
+.pl-free{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between;background:color-mix(in srgb,var(--good) 16%,var(--bg));border:1px solid color-mix(in srgb,var(--good) 45%,var(--line));border-radius:12px;padding:10px 12px;margin:8px 0}.pl-free b{font-family:var(--f-display);font-size:1.1rem;overflow-wrap:anywhere}.pl-free p{margin:0;flex:1 1 100%}.pl-freeback{margin:0;font-weight:600;min-height:1.4em}
+.pl-freerow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}.pl-freerow .sc-field{min-width:0}.pl-freerow input{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;text-align:left}.pl-freerow input::-webkit-date-and-time-value{text-align:left;margin:0}
+.pl-frees .pl-item{display:flex;align-items:center;width:100%}.pl-frees .pl-item>:last-child{flex:none;margin-left:auto}
 .pl-cell.out{opacity:.45}
 .pl-cell.today{border-color:var(--accent);font-weight:700}
 .pl-cell.sel,.pl-cell[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
@@ -1768,11 +1772,11 @@ rect.ci-int,i.ci-int{fill:var(--accent);background:var(--accent)}
 .pl-sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--fg);transform:scale(1.08)}
 .pl-catprev{display:flex;align-items:center;gap:8px;margin:0}
 .pl-catprev .pl-dot{width:12px;height:12px}
-.pl-code summary,.pl-ics summary{list-style:none;cursor:pointer}
-.pl-ics summary::-webkit-details-marker{display:none}
-.pl-ics summary h2::after{content:"▾";display:inline-block;margin-left:8px;color:var(--muted);font-size:.75em;transition:transform .2s}
-.pl-ics[open] summary h2::after{transform:rotate(180deg)}
-.pl-ics[open] > *:not(summary){margin-top:10px}
+.pl-code summary,.pl-ics summary,.pl-frees summary{list-style:none;cursor:pointer}
+.pl-ics summary::-webkit-details-marker,.pl-frees summary::-webkit-details-marker{display:none}
+.pl-ics summary h2::after,.pl-frees summary h2::after{content:"▾";display:inline-block;margin-left:8px;color:var(--muted);font-size:.75em;transition:transform .2s}
+.pl-ics[open] summary h2::after,.pl-frees[open] summary h2::after{transform:rotate(180deg)}
+.pl-ics[open] > *:not(summary),.pl-frees[open] > *:not(summary){margin-top:10px}
 .pl-ics .lf-2col{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
 .pl-ics select,.pl-ics input{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:7px 10px;min-width:0}
 .pl-code summary h2::after,.pl-bells summary h2::after{content:"▾";display:inline-block;margin-left:8px;color:var(--muted);font-size:.75em;transition:transform .2s}
@@ -2870,7 +2874,7 @@ function planWidgets(T){
   return [Meets.widget(T), Sleep.widget(T, { tomorrowTests: tests, tomorrowHomework: Homework.openOn(tm).length }), Homework.widget(T), Birthdays.widget(T), Wrapped.widget(T)];
 }
 // what the homework list needs: Szkoła's subjects and the timetable (the next lesson of a subject = the default day)
-function homeworkSources(){ return { subjects: School.exportState().subjects.map(s=>({ id:s.id, name:s.name })), lessonsOn: k=>Plan.lessonsOn(Plan.state, k) }; }
+function homeworkSources(){ const plan = Plan.state; return { subjects: School.exportState().subjects.map(s=>({ id:s.id, name:s.name })), lessonsOn: k=>Plan.lessonsOn(plan, k) }; }
 // for Pływanie → Analiza: the trainings, records, attendance, sleep and the days of school tests (all from this device)
 function analysisSources(){
   return { trainings: ()=>Trainings.list(), bad: ()=>store.bad, records: (acts, bad)=>Records.merge(acts, bad), attendance: ()=>Attendance.stats(),
@@ -2903,6 +2907,8 @@ function searchItems(){
   const dk = d => Plan.dayKey(d), sh = new Intl.DateTimeFormat("pl-PL", { day:"numeric", month:"short", year:"numeric" }), day = k => sh.format(Plan.parseDay(k));
   const sc = School.exportState(), subj = id => (sc.subjects.find(s=>s.id === id) || { name: "" }).name, kind = id => (School.CATS.find(c=>c.id === id) || { name: "" }).name;
   const out = [];
+  for(const f of Plan.exportState().free || []) out.push({ kind:"ev", title: f.title, sub: [day(f.from), f.to !== f.from ? day(f.to) : ""].filter(Boolean).join(" – "), text: "", date: f.from,
+    go: ()=>{ const d = Plan.parseDay(f.from); Object.assign(Plan.ui, { sel: f.from, y: d.getFullYear(), m: d.getMonth() }); showView("today"); Plan.showTab("kalendarz"); } });
   for(const e of Plan.exportState().events) out.push({ kind:"ev", title: e.title, sub: [day(e.date), e.time, e.place].filter(Boolean).join(" · "), text: e.note, date: e.date,
     go: ()=>{ const d = Plan.parseDay(e.date); Object.assign(Plan.ui, { sel: e.date, y: d.getFullYear(), m: d.getMonth() }); showView("today"); Plan.showTab("kalendarz"); } });
   for(const t of sc.tests) out.push({ kind:"test", title: `${subj(t.sid)} — ${kind(t.cat).toLowerCase()}`, sub: [day(t.date), t.topic].filter(Boolean).join(" · "), date: t.date,

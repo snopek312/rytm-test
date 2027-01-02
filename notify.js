@@ -2,7 +2,7 @@
 // Loaded before every other script, so all modules report problems the same way.
 (function (g) {
   "use strict";
-  const VERSION = "2027.01.02-nastroj";
+  const VERSION = "2027.01.02-wolne";
 
   /* ---------------- messages ---------------- */
   // Errors stay on screen until closed; info messages disappear on their own.

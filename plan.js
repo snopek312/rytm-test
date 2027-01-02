@@ -12,6 +12,9 @@
 // the event (e.g. a school trip), or null; only offered for events in the category "Szkoła". Those lessons are shown struck
 // out, "Teraz / Następna lekcja" skips them and so does the default day of homework. An older version of the app drops
 // this field when it loads a backup (as with "end"/"place").
+// "free" (2.01.2027): [{id, title, from, to}] = days off school typed in (both ends count); "noHol": [day] = public holidays with
+// lessons anyway. Both kept only when there are any. Days off: these, the winter break and the summer from the dates of the school
+// year, and the public holidays (counted here, no internet). On such a day there are no lessons; trainings and habits do not change.
 (function (g) {
   "use strict";
 
@@ -21,7 +24,7 @@
   const COLORS = [["accent", "morski"], ["h0", "niebieski"], ["h5", "fioletowy"], ["h4", "różowy"], ["bad", "czerwony"], ["h1", "pomarańczowy"],
     ["h3", "bursztynowy"], ["rope", "złoty"], ["good", "zielony"], ["h2", "miętowy"], ["muted", "szary"]].map(([k, name]) => ({ k, name }));
   // the categories of what is added by itself (from Szkoła, Frekwencja, Cele, Urodziny): the colour and the legend can change, they cannot be deleted
-  const BUILTIN = [{ id: "test", name: "Testy", color: "h0" }, { id: "zaw", name: "Zawody", color: "rope" }, { id: "cel", name: "Kroki celów", color: "h5" }, { id: "ur", name: "Urodziny", color: "h4" }];
+  const BUILTIN = [{ id: "test", name: "Testy", color: "h0" }, { id: "zaw", name: "Zawody", color: "rope" }, { id: "cel", name: "Kroki celów", color: "h5" }, { id: "ur", name: "Urodziny", color: "h4" }, { id: "wolne", name: "Wolne od szkoły", color: "good" }];
   const DEFAULT_CATS = [{ id: "szkola", name: "Szkoła", color: "h1" }, { id: "sport", name: "Sport", color: "h2" }, { id: "wymiana", name: "Wymiana", color: "h3" },
     { id: "rodzina", name: "Rodzina i znajomi", color: "bad" }, { id: "inne", name: "Inne", color: "accent" }];
   // the kinds of tests that can be added from the calendar (ids of Szkoła's categories)
@@ -30,7 +33,7 @@
     ["13:35", "14:20"], ["14:25", "15:10"], ["15:15", "16:00"], ["16:05", "16:50"]];
   const MAXN = BELLS.length - 1;
   const EXTRA_SUBJECTS = ["Religia", "Etyka", "Godzina z wychowawcą", "Zajęcia dodatkowe", "Okienko"];
-  const KIND_ORDER = ["zawody", "urodziny", "test", "cel", "wydarzenie"];
+  const KIND_ORDER = ["wolne", "zawody", "urodziny", "test", "cel", "wydarzenie"];
   const CODE_DOW = ["PN", "WT", "SR", "CZ", "PT", "SO", "ND"];
   const DOW_OF = { PN: 1, PON: 1, WT: 2, SR: 3, "ŚR": 3, CZ: 4, CZW: 4, PT: 5, SO: 6, SB: 6, ND: 7, NDZ: 7 };
   const DOW = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
@@ -96,6 +99,8 @@
     // the reminder of the calendar export (.ics, 20.12.2026); kept only once chosen
     // the dates of the school year typed in (20.12.2026); kept only once typed
     if (o.year && typeof o.year === "object") { const y = {}; for (const k of ["start", "ferieFrom", "ferieTo", "end"]) if (DAY.test(o.year[k] || "")) y[k] = o.year[k]; if (y.ferieFrom && y.ferieTo && y.ferieTo < y.ferieFrom) delete y.ferieTo; out.year = y; }
+    const free = normFree(o.free), noHol = [...new Set((Array.isArray(o.noHol) ? o.noHol : []).filter(k => typeof k === "string" && DAY.test(k)))].sort();
+    if (free.length) out.free = free; if (noHol.length) out.noHol = noHol;
     if (o.ics && typeof o.ics === "object") out.ics = { alarm: ["day", "hour", "none"].includes(o.ics.alarm) ? o.ics.alarm : "day", at: HM.test(o.ics.at || "") ? o.ics.at : "18:00" };
     return out;
   }
@@ -109,14 +114,68 @@
       note: (m.starts || []).map(x => `${x.dist} m ${({ free: "kraulem", back: "grzbietem", breast: "żabką", fly: "motylkiem", im: "zmiennym" })[x.stroke] || ""}${x.at ? " " + x.at : ""}`).join(", ") });
     return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
+  /* ---------- days off school ---------- */
+  function easter(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), q = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - q + 15) % 30,
+      i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+    return `${y}-${pad(Math.floor(n / 31))}-${pad(n % 31 + 1)}`;
+  }
+  // the public holidays of a year: day -> name (Wigilia since 2025)
+  const HOLS = {};
+  function holidays(y) {
+    if (HOLS[y]) return HOLS[y];
+    const E = easter(y), o = { [`${y}-01-01`]: "Nowy Rok", [`${y}-01-06`]: "Trzech Króli", [E]: "Wielkanoc", [addDays(E, 1)]: "Poniedziałek Wielkanocny", [`${y}-05-01`]: "Święto Pracy", [`${y}-05-03`]: "Święto Konstytucji 3 Maja",
+      [addDays(E, 49)]: "Zielone Świątki", [addDays(E, 60)]: "Boże Ciało", [`${y}-08-15`]: "Wniebowzięcie NMP", [`${y}-11-01`]: "Wszystkich Świętych", [`${y}-11-11`]: "Święto Niepodległości", [`${y}-12-25`]: "Boże Narodzenie", [`${y}-12-26`]: "Drugi dzień świąt" };
+    if (y >= 2025) o[`${y}-12-24`] = "Wigilia";
+    return (HOLS[y] = o);
+  }
+  const FREE_MAX = 120;
+  function normFree(list) {
+    const ids = new Set();
+    return (Array.isArray(list) ? list : []).filter(f => f && typeof f.id === "string" && f.id && !ids.has(f.id) && str(f.title, 60) && DAY.test(f.from || "") && DAY.test(f.to || "") && f.from <= f.to && daysBetween(f.from, f.to) < FREE_MAX && ids.add(f.id))
+      .map(f => ({ id: f.id, title: str(f.title, 60), from: f.from, to: f.to })).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  }
+  // why there is no school on day k: [{kind: wolne | ferie | wakacje | swieto, title, from, to, id?}], the user's own first; [] = nothing special
+  function freesOn(state, k) {
+    const out = (state.free || []).filter(f => f.from <= k && k <= f.to).map(f => ({ kind: "wolne", id: f.id, title: f.title, from: f.from, to: f.to })), Y = yearDates(state, k);
+    if (Y.ferieFrom && Y.ferieTo && Y.ferieFrom <= k && k <= Y.ferieTo) out.push({ kind: "ferie", title: "Ferie zimowe", from: Y.ferieFrom, to: Y.ferieTo });
+    if (k > Y.end) out.push({ kind: "wakacje", title: "Wakacje", from: addDays(Y.end, 1), to: addDays(yearDates(state, `${Y.y0 + 1}-09-01`).start, -1) });
+    else if (k < Y.start) out.push({ kind: "wakacje", title: "Wakacje", from: addDays(yearDates(state, `${Y.y0}-07-01`).end, 1), to: addDays(Y.start, -1) });
+    const h = holidays(+k.slice(0, 4))[k];
+    if (h && !(state.noHol || []).includes(k)) out.push({ kind: "swieto", title: h, from: k, to: k });
+    return out;
+  }
+  // a day that has lessons in an ordinary week (without a timetable: Monday to Friday)
+  const usualDay = (state, k) => (Object.values(state.lessons).some(l => l.length) ? (state.lessons[isoDow(k)] || []).length > 0 : isoDow(k) <= 5);
+  const isSchoolDay = (state, k) => usualDay(state, k) && !freesOn(state, k).length;
+  // the whole time off around day k, weekends next to it included: {title, from, back: the first school day, days: left with k}.
+  // null on a school day and on an ordinary weekend
+  function freeRun(state, k) {
+    if (isSchoolDay(state, k)) return null;
+    const names = {}, look = d => { const f = freesOn(state, d)[0]; if (f && usualDay(state, d)) names[f.title] = (names[f.title] || 0) + 1; };
+    let from = k, back = addDays(k, 1), i = 0; look(k);
+    while (i++ < FREE_MAX && !isSchoolDay(state, back)) { look(back); back = addDays(back, 1); }
+    if (i > FREE_MAX) return null;
+    for (i = 0; i < FREE_MAX; i++) { const d = addDays(from, -1); if (isSchoolDay(state, d)) break; look(d); from = d; }
+    const top = Object.keys(names).sort((a, b) => names[b] - names[a])[0]; if (!top) return null;
+    const mine = freesOn(state, k)[0];
+    return { title: mine ? mine.title : top, from, back, days: daysBetween(k, back) };
+  }
+  // the next public holiday that takes a school day away and is not inside another break
+  function nextHoliday(state, T, days = 90) {
+    for (let i = 1; i <= days; i++) { const k = addDays(T, i), f = freesOn(state, k); if (f.length === 1 && f[0].kind === "swieto" && usualDay(state, k)) return f[0]; }
+    return null;
+  }
+
   const NO_CAT = { id: "", name: "Bez kategorii", color: "muted", legend: false, builtin: false, missing: true };
   const catOf = (state, id) => state.cats.find(c => c.id === id) || NO_CAT;
   // "14:15–18:00", "14:15" or ""
   const timeText = e => (e.time ? e.time + (e.end ? "–" + e.end : "") : "");
   // the link that opens the place in the Maps app (on the iPhone: Apple Maps); used only when the user taps it
   const mapUrl = place => "https://maps.apple.com/?q=" + encodeURIComponent(String(place || "").trim());
-  // today's lessons with their bell times; a lesson cancelled by an event has cancelled: true and why (the event's title)
+  // the lessons of a day (none on a day off school) with their bell times; a lesson cancelled by an event has cancelled: true and why (the event's title)
   function lessonsOn(state, k) {
+    if (!(state.lessons[isoDow(k)] || []).length || freesOn(state, k).length) return [];
     const off = cancelledOn(state, k);
     return (state.lessons[isoDow(k)] || []).map(l => { const b = state.bells.find(x => x.n === l.n), o = { n: l.n, subject: l.subject, room: l.room, from: b.from, to: b.to };
       if (off.has(l.n)) { o.cancelled = true; o.why = off.get(l.n); } return o; });
@@ -143,6 +202,10 @@
     const Y = yearDates(state, T), rows = [];
     const add = (id, label, from, to) => { if (!from) return; const end = to || from; if (end < T) return; rows.push({ id, label, from, to: to || null, days: daysBetween(T, from), during: from <= T && !!to && T <= to, left: to ? daysBetween(T, to) : null }); };
     add("ferie", "Ferie zimowe", Y.ferieFrom, Y.ferieTo);
+    if (o.free) {
+      for (const f of (state.free || []).filter(f => f.to >= T).slice(0, 3)) add("wolne-" + f.id, f.title, f.from, f.to);
+      const h = nextHoliday(state, T); if (h) add("swieto", h.title, h.from);
+    }
     if (o.semEnd) { const sem = `${Y.y0 + 1}-${o.semEnd}`; if (sem >= Y.start) add("sem", "Koniec semestru", sem); }
     if (Y.end) add("wakacje", "Wakacje", addDays(Y.end, 1));
     const comp = (o.meets || []).filter(m => m.date >= T).sort((a, b) => (a.date < b.date ? -1 : 1))[0];
@@ -170,6 +233,8 @@
     const out = [], s = src || {}, att = s.attendance;
     if (att && has(att.cancelled, k) && att.cancelled[k] === "Zawody") out.push({ kind: "zawody", title: "Zawody", cat: "zaw" });
     for (const x of (s.birthdaysOn ? s.birthdaysOn(k) : [])) out.push({ kind: "urodziny", title: x.p.name, sub: x.age != null ? `kończy ${x.age}` : "", cat: "ur", bid: x.p.id });
+    // a day off is written on its first day only
+    for (const x of freesOn(state, k)) if (x.from === k) out.push({ kind: "wolne", title: x.title, sub: rangeText(x), cat: "wolne", fid: x.id || null });
     const sc = s.school, subj = id => ((sc && sc.subjects) || []).find(x => x.id === id), kindName = id => ((s.schoolCats || []).find(c => c.id === id) || { name: "Test" }).name;
     for (const t of (sc && sc.tests) || []) if (t.date === k)
       out.push({ kind: "test", title: `${subj(t.sid) ? subj(t.sid).name : "?"}${t.retake ? " (poprawa)" : ""}`, sub: t.topic || "", tag: kindName(t.cat).toLowerCase(), cat: "test", tid: t.id, done: !!t.gid });
@@ -177,12 +242,14 @@
     for (const e of state.events) if (e.date === k) out.push({ kind: "wydarzenie", title: e.title, sub: e.note, time: e.time, end: e.end, place: e.place, cat: e.cat, id: e.id, cancel: e.cancel });
     return out.sort((a, b) => (a.time && b.time ? (a.time < b.time ? -1 : a.time > b.time ? 1 : 0) : a.time ? -1 : b.time ? 1 : KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind)));
   }
+  const dm = k => { const d = parseDay(k); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`; };
+  const rangeText = x => (x.from === x.to ? "" : `${dm(x.from)}–${dm(x.to)}`);
   // the days of a month view: whole weeks from Monday; each with the categories on it (for the dots)
   function monthGrid(state, src, y, m) {
     const first = `${y}-${pad(m + 1)}-01`, last = dayKey(new Date(y, m + 1, 0, 12)), out = [];
     for (let k = addDays(first, 1 - isoDow(first)), end = addDays(last, 7 - isoDow(last)); k <= end; k = addDays(k, 1)) {
       const items = agenda(state, src, k);
-      out.push({ k, inMonth: k >= first && k <= last, lessons: lessonsOn(state, k).length, cats: [...new Set(items.map(i => i.cat))], count: items.length });
+      out.push({ k, inMonth: k >= first && k <= last, lessons: lessonsOn(state, k).length, free: freesOn(state, k).map(x => x.title), cats: [...new Set(items.map(i => i.cat))], count: items.length });
     }
     return out;
   }
@@ -241,7 +308,7 @@
     return n === 0 ? "Dziś" : n === 1 ? "Jutro" : `${WEEKDAYS[d.getDay()]} (${pad(d.getDate())}.${pad(d.getMonth() + 1)})`;
   }
 
-  const core = { KNOWN_YEARS, yearOf, defaultYear, yearDates, countdowns, dayTimeline, icsItems, dayLabel, normCancel, cancelledOn, COLORS, BUILTIN, DEFAULT_CATS, TEST_KINDS, BELLS, EXTRA_SUBJECTS, defaults, normalize, catOf, timeText, mapUrl, lessonsOn, nowLesson, agenda, monthGrid, codeOf, parseCode, applyCode, isoDow, dayKey, parseDay, addDays, daysBetween };
+  const core = { easter, holidays, freesOn, isSchoolDay, freeRun, nextHoliday, KNOWN_YEARS, yearOf, defaultYear, yearDates, countdowns, dayTimeline, icsItems, dayLabel, normCancel, cancelledOn, COLORS, BUILTIN, DEFAULT_CATS, TEST_KINDS, BELLS, EXTRA_SUBJECTS, defaults, normalize, catOf, timeText, mapUrl, lessonsOn, nowLesson, agenda, monthGrid, codeOf, parseCode, applyCode, isoDow, dayKey, parseDay, addDays, daysBetween };
 
   /* ================= view ================= */
   const doc = g.document;
@@ -284,10 +351,11 @@
 
   const item = i => {
     const c = catOf(S, i.cat);
-    const tag = i.kind === "test" ? i.tag : i.kind === "zawody" ? "zawody" : i.kind === "urodziny" ? "urodziny" : i.kind === "cel" ? "krok celu" : c.name.toLowerCase();
+    const tag = i.kind === "test" ? i.tag : i.kind === "zawody" ? "zawody" : i.kind === "urodziny" ? "urodziny" : i.kind === "cel" ? "krok celu" : i.kind === "wolne" ? "wolne" : c.name.toLowerCase();
     const inner = `${dot(c.color, i.late ? "late" : "")}<span class="pl-it">${i.time ? `<b class="pl-time">${esc(timeText(i))}</b> ` : ""}${esc(i.title)}${i.done ? " ✓" : ""}${i.place ? `<small class="pl-place">📍 ${esc(i.place)}</small>` : ""}${i.cancel ? `<small class="pl-cancelled">${cancelText(i.cancel)}</small>` : ""}${i.sub ? `<small>${esc(i.sub)}</small>` : ""}</span><span class="pl-k">${esc(tag)}</span>`;
     const dis = canWrite() ? "" : "disabled";
     if (i.kind === "wydarzenie") return `<li${i.place ? ` class="pl-evm"` : ""}><button type="button" class="pl-item" data-plact="editEv" data-id="${esc(i.id)}" ${dis}>${inner}</button>${i.place ? mapLink(i.place, "pl-map", "Mapa ↗") : ""}</li>`;
+    if (i.kind === "wolne" && i.fid) return `<li><button type="button" class="pl-item" data-plact="editFree" data-id="${esc(i.fid)}" ${dis}>${inner}</button></li>`;
     if (i.kind === "test") return `<li><button type="button" class="pl-item" data-plact="editTest" data-id="${esc(i.tid)}" ${dis}>${inner}</button></li>`;
     if (i.kind === "cel") return `<li><button type="button" class="pl-item" data-plact="go" data-v="goals" data-arg="${esc(i.gid)}">${inner}</button></li>`;
     if (i.kind === "zawody") return `<li><button type="button" class="pl-item" data-plact="go" data-v="swim">${inner}</button></li>`;
@@ -297,10 +365,35 @@
   const cancelText = c => (c.from === c.to ? `odwołana lekcja ${c.from}` : `odwołane lekcje ${c.from}–${c.to}`);
   // a plain link: the Maps app opens only after a tap (target _blank: the app stays where it was)
   const mapLink = (place, cls, label) => `<a class="${cls}" href="${esc(mapUrl(place))}" target="_blank" rel="noopener noreferrer" aria-label="${esc("Pokaż na mapie: " + place)}">${label}</a>`;
-  const addButtons = (k, s, label) => `<div class="actions"><button type="button" class="btn primary" data-plact="addEv" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ ${label}</button>${testsOk(s) ? `<button type="button" class="btn" data-plact="addTest" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ Test</button>` : ""}</div>`;
+  const addButtons = (k, s, label) => `<div class="actions"><button type="button" class="btn primary" data-plact="addEv" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ ${label}</button>${testsOk(s) ? `<button type="button" class="btn" data-plact="addTest" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ Test</button>` : ""}<button type="button" class="btn" data-plact="addFree" data-v="${esc(k)}" ${canWrite() ? "" : "disabled"}>+ Wolne</button></div>`;
+  // no lessons: a day off says so above, an empty weekday offers the timetable
+  const noPlan = k => (isoDow(k) <= 5 && !freesOn(S, k).length ? `<p class="meta">Brak planu lekcji na ten dzień. <button type="button" class="btn link" data-plact="tab" data-v="lekcje">Ułóż plan lekcji</button></p>` : "");
+  const BACK = ["w poniedziałek", "we wtorek", "w środę", "w czwartek", "w piątek", "w sobotę", "w niedzielę"];
+  // on Dziś: how long the time off lasts
+  function freeBanner(T) {
+    const r = freeRun(S, T); if (!r) return "";
+    return `<div class="pl-free"><b>${esc(r.title)}</b><p><span>${r.days === 1 ? "Ostatni dzień wolnego" : `Wolne jeszcze ${r.days} dni, licząc dziś`}</span> · <span>${r.days === 1 ? "jutro do szkoły" : `do szkoły ${BACK[isoDow(r.back) - 1]} (${dm(r.back)})`}</span></p></div>`;
+  }
+  // in the calendar: why the chosen day is off
+  function freeBlock(k) {
+    return freesOn(S, k).map(x => `<div class="pl-free"><b>${esc(x.title)}</b><p><span>Nie ma lekcji</span>${x.from !== x.to ? ` · <span>${rangeText(x)}</span>` : ""}</p>${x.kind === "wolne" ? `<button type="button" class="btn link" data-plact="editFree" data-id="${esc(x.id)}" ${canWrite() ? "" : "disabled"}>Zmień</button>` : ""}</div>`).join("");
+  }
+  // in the calendar: everything off until the end of the school year; a public holiday can be switched off
+  function freePanel(T) {
+    const Y = yearDates(S, T), dis = canWrite() ? "" : "disabled", rows = [];
+    for (const f of S.free || []) if (f.to >= T) rows.push({ k: f.from, h: `<button type="button" class="pl-item" data-plact="editFree" data-id="${esc(f.id)}" ${dis}><span class="pl-it">${esc(f.title)}<small>${rangeText(f) || dm(f.from)}</small></span><span class="pl-k">zmień</span></button>` });
+    if (Y.ferieFrom && Y.ferieTo && Y.ferieTo >= T) rows.push({ k: Y.ferieFrom, h: `<div class="pl-item"><span class="pl-it">Ferie zimowe<small>${dm(Y.ferieFrom)}–${dm(Y.ferieTo)}</small></span><span class="pl-k">z dat roku</span></div>` });
+    for (const y of [Y.y0, Y.y0 + 1]) for (const [k, name] of Object.entries(holidays(y))) if (k >= T && k >= Y.start && k <= Y.end && isoDow(k) <= 5) { const on = !(S.noHol || []).includes(k);
+      rows.push({ k, h: `<div class="pl-item"><span class="pl-it">${esc(name)}<small>${esc(fmtShortDay.format(parseDay(k)))}</small></span><button type="button" class="chip" data-plact="hol" data-v="${k}" aria-pressed="${on}" ${dis}>${on ? "wolne" : "są lekcje"}</button></div>` }); }
+    rows.sort((a, b) => (a.k < b.k ? -1 : 1));
+    return `<details class="panel pl-frees"${ui.frees ? " open" : ""}><summary><h2>Dni wolne od szkoły</h2></summary>
+        <p class="hint">Święta dodają się same. Stuknij „wolne”, jeśli masz wtedy lekcje. Ferie i wakacje ustawisz w „Daty roku szkolnego” na ekranie Dziś.</p>
+        ${rows.length ? `<ul class="pl-items">${rows.map(r => `<li>${r.h}</li>`).join("")}</ul>` : `<p class="meta">Nic do końca roku szkolnego.</p>`}
+        <div class="actions"><button type="button" class="btn" data-plact="addFree" data-v="${esc(T)}" ${dis}>+ Wolne</button></div></details>`;
+  }
   function lessonsBlock(k, isToday) {
     const list = lessonsOn(S, k);
-    if (!list.length) return isoDow(k) <= 5 ? `<p class="meta">Brak planu lekcji na ten dzień. <button type="button" class="btn link" data-plact="tab" data-v="lekcje">Ułóż plan lekcji</button></p>` : "";
+    if (!list.length) return noPlan(k);
     const t = hm(), nl = isToday ? nowLesson(list, t) : { current: null, next: null }, on = list.filter(l => !l.cancelled), off = list.length - on.length;
     return `${isToday && (nl.current || nl.next) ? `<p class="pl-now">${nl.current ? `Teraz: <b>${esc(nl.current.subject)}</b> do ${esc(nl.current.to)}${nl.next ? ` · potem ${esc(nl.next.subject)} (${esc(nl.next.from)})` : " · ostatnia lekcja"}` : `Następna lekcja: <b>${esc(nl.next.subject)}</b> o ${esc(nl.next.from)}`}</p>` : ""}
       <ol class="pl-lessons">${list.map(l => `<li class="${isToday && t >= l.to ? "past" : ""}${nl.current && nl.current.n === l.n ? " now" : ""}${l.cancelled ? " cancelled" : ""}"${l.cancelled ? ` title="${esc("odwołana: " + l.why)}"` : ""}><span class="pl-t">${esc(l.from)}</span><span class="pl-n">${l.n}.</span><span>${l.cancelled ? `<s>${esc(l.subject)}</s> <small class="pl-off">odwołana</small>` : esc(l.subject)}</span><span class="meta">${l.room && !l.cancelled ? "s. " + esc(l.room) : ""}</span></li>`).join("")}</ol>
@@ -333,7 +426,7 @@
     const on = list.filter(l => !l.cancelled), off = list.length - on.length, nw = nowLine(list, hm());
     return `<p class="pl-now"${nw ? "" : " hidden"}>${nw}</p>
       ${R.TL.allDay.length ? `<ul class="pl-items pl-allday">${R.TL.allDay.map(item).join("")}</ul>` : ""}
-      ${list.length ? "" : isoDow(T) <= 5 ? `<p class="meta">Brak planu lekcji na ten dzień. <button type="button" class="btn link" data-plact="tab" data-v="lekcje">Ułóż plan lekcji</button></p>` : ""}
+      ${list.length ? "" : noPlan(T)}
       <ol class="pl-lessons pl-tl" id="plTl">${R.html}</ol>
       ${list.length ? `<p class="meta">${on.length ? `${on.length} ${plural(on.length, "lekcja", "lekcje", "lekcji")}, ${esc(on[0].from)}–${esc(on[on.length - 1].to)}` : "Wszystkie lekcje odwołane"}${off ? ` · odwołane: ${off}` : ""}</p>` : ""}`;
   }
@@ -343,9 +436,9 @@
     const p = ol.parentNode.querySelector(".pl-now"); if (p) { const nw = nowLine(R.list, hm()); p.innerHTML = nw; p.hidden = !nw; }
   }
   function countPanel(T, s) {
-    const C = countdowns(S, T, { semEnd: s.school && s.school.settings ? s.school.settings.semEnd : null, meets: s.meets, cancelled: s.attendance && s.attendance.cancelled }), Y = C.year;
-    const dd = k => { const d = parseDay(k); return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}`; }, dis = canWrite() ? "" : "disabled";
-    const line = r => `<li class="pl-cd${r.during ? " on" : ""}"><span>${esc(r.label)}</span><b>${r.during ? `trwają, jeszcze ${r.left} ${plural(r.left, "dzień", "dni", "dni")}` : r.days === 0 ? "dziś" : r.days === 1 ? "jutro" : `za ${r.days} dni`}</b><small class="meta">${r.during ? `do ${dd(r.to)}` : dd(r.from)}</small></li>`;
+    const C = countdowns(S, T, { semEnd: s.school && s.school.settings ? s.school.settings.semEnd : null, meets: s.meets, cancelled: s.attendance && s.attendance.cancelled, free: true }), Y = C.year;
+    const dd = dm, dis = canWrite() ? "" : "disabled";
+    const line = r => `<li class="pl-cd${r.during ? " on" : ""}"><span>${esc(r.label)}</span><b>${r.during ? (r.left === 0 ? "ostatni dzień" : r.id === "ferie" ? `trwają, jeszcze ${r.left} ${plural(r.left, "dzień", "dni", "dni")}` : `trwa, jeszcze ${r.left} ${plural(r.left, "dzień", "dni", "dni")}`) : r.days === 0 ? "dziś" : r.days === 1 ? "jutro" : `za ${r.days} dni`}</b><small class="meta">${r.during ? `do ${dd(r.to)}` : dd(r.from)}</small></li>`;
     return `<section class="panel pl-count"><h2>Odliczanie</h2>
         ${C.rows.length ? `<ul class="pl-cds">${C.rows.map(line).join("")}</ul>` : `<p class="meta">Nic do odliczania.</p>`}
         ${Y.ferieFrom ? "" : `<p class="meta">Wpisz termin ferii zimowych w „Daty roku szkolnego”.</p>`}
@@ -363,7 +456,7 @@
       </section>`;
   }
   function todayView() {
-    const T = today(), s = src(), items = agenda(S, s, T);
+    const T = today(), s = src(), items = agenda(S, s, T).filter(i => i.kind !== "wolne");
     const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
     const hab = safe(() => (s.habitsOn ? s.habitsOn(T) : null), null);
     const late = safe(() => (s.goalsOverdue ? s.goalsOverdue() : []), []);
@@ -381,6 +474,7 @@
     return `<section class="panel pl-today">
         <h2>${esc(cap(fmtDay.format(parseDay(T))))}</h2>
         ${chips ? `<div class="lf-chips">${chips}</div>` : ""}
+        ${freeBanner(T)}
         ${timelineBlock(T, items)}
         ${addButtons(T, s, "Wydarzenie")}
       </section>
@@ -403,19 +497,21 @@
     const T = today();
     if (ui.y == null) { const d = parseDay(T); ui.y = d.getFullYear(); ui.m = d.getMonth(); }
     if (!ui.sel) ui.sel = T;
-    const s = src(), grid = monthGrid(S, s, ui.y, ui.m), sel = ui.sel, items = agenda(S, s, sel);
+    const s = src(), grid = monthGrid(S, s, ui.y, ui.m), sel = ui.sel, items = agenda(S, s, sel).filter(i => i.kind !== "wolne");
     return `<section class="panel pl-cal">
         <div class="row pl-mhead"><button type="button" class="icon-btn" data-plact="month" data-v="-1" aria-label="Poprzedni miesiąc">‹</button><h2>${esc(cap(fmtMonth.format(new Date(ui.y, ui.m, 1))))}</h2><button type="button" class="icon-btn" data-plact="month" data-v="1" aria-label="Następny miesiąc">›</button></div>
         <div class="pl-grid" role="grid">${DOW.map(d => `<span class="pl-dow" role="columnheader">${d}</span>`).join("")}
-          ${grid.map(c => `<button type="button" class="pl-cell${c.inMonth ? "" : " out"}${c.k === T ? " today" : ""}${c.k === sel ? " sel" : ""}" data-plact="sel" data-v="${c.k}" aria-pressed="${c.k === sel}" aria-label="${esc(fmtShortDay.format(parseDay(c.k)))}${c.count ? `: ${c.count} ${plural(c.count, "wpis", "wpisy", "wpisów")}` : ""}">
+          ${grid.map(c => `<button type="button" class="pl-cell${c.inMonth ? "" : " out"}${c.k === T ? " today" : ""}${c.k === sel ? " sel" : ""}${c.free.length ? " free" : ""}" data-plact="sel" data-v="${c.k}" aria-pressed="${c.k === sel}" aria-label="${esc(fmtShortDay.format(parseDay(c.k)))}${c.count ? `: ${c.count} ${plural(c.count, "wpis", "wpisy", "wpisów")}` : ""}${c.free.length ? `, wolne: ${esc(c.free[0])}` : ""}">
             <span>${parseDay(c.k).getDate()}</span><span class="pl-dots">${c.cats.slice(0, 4).map(id => dot(catOf(S, id).color)).join("")}</span></button>`).join("")}</div>
         ${legend()}
       </section>
       <section class="panel"><h2>${esc(cap(fmtDay.format(parseDay(sel))))}</h2>
+        ${freeBlock(sel)}
         ${lessonsBlock(sel, sel === T)}
         ${items.length ? `<ul class="pl-items">${items.map(item).join("")}</ul>` : `<p class="meta">Nic nie jest zaplanowane.</p>`}
         ${addButtons(sel, s, "Wydarzenie w tym dniu")}
       </section>
+      ${freePanel(T)}
       ${icsBlock()}`;
   }
   // export to the phone's calendar (.ics): tests, events and competitions from today on, with a reminder
@@ -497,6 +593,20 @@
         <label>do lekcji <select name="cto" aria-label="Odwołane do lekcji">${cancelOpts(d.date, d.cto)}</select></label></div>
       <p class="meta pl-cancelnone"${none ? "" : " hidden"}>W planie lekcji nie ma lekcji tego dnia.</p></div>`;
   }
+  function freeForm(d) {
+    return `<label class="sc-field"><span class="k">Nazwa</span><input name="title" type="text" maxlength="60" placeholder="np. Przerwa świąteczna, dzień dyrektorski" value="${esc(d.title)}"></label>
+      <div class="pl-freerow"><label class="sc-field"><span class="k">Pierwszy dzień wolnego</span><input name="from" type="date" value="${esc(d.from)}"></label>
+        <label class="sc-field"><span class="k">Ostatni dzień wolnego</span><input name="to" type="date" value="${esc(d.to)}"></label></div>
+      <p class="pl-freeback" id="plFreeBack">${freeBack(d)}</p>
+      <p class="meta">W te dni nie ma lekcji, a zadania domowe przechodzą na pierwszą lekcję po wolnym. Treningi i nawyki zostają bez zmian.</p>`;
+  }
+  // "Do szkoły w poniedziałek (11.01)" for the days typed in the form
+  function freeBack(d) {
+    if (!DAY.test(d.from || "") || !DAY.test(d.to || "") || d.to < d.from) return "";
+    const st = Object.assign({}, S, { free: (S.free || []).filter(f => f.id !== d.id).concat([{ id: "nowe", title: "x", from: d.from, to: d.to }]) });
+    let k = addDays(d.to, 1), i = 0; while (i++ < FREE_MAX && !isSchoolDay(st, k)) k = addDays(k, 1);
+    return i > FREE_MAX ? "" : `Do szkoły ${BACK[isoDow(k) - 1]} (${dm(k)})`;
+  }
   function testForm(d, s) {
     const subs = (s.school && s.school.subjects) || [], names = s.schoolCats || [];
     const kinds = TEST_KINDS.concat(d.kind && !TEST_KINDS.includes(d.kind) ? [d.kind] : []).filter(id => names.some(c => c.id === id));
@@ -514,11 +624,11 @@
     el.hidden = false; doc.body.classList.add("sc-sheet-open");
     const s = src();
     let title, body, actions;
-    if (sh.mode === "ev" || sh.mode === "test") {
-      const isNew = sh.mode === "ev" ? !sh.ev.id : !sh.test.tid;
-      title = sh.mode === "ev" ? (isNew ? "Nowe wydarzenie" : "Edytuj wydarzenie") : (isNew ? "Nowy test" : "Edytuj test");
-      const seg = isNew && testsOk(s) ? `<div class="seg small pl-mode" role="group" aria-label="Co dodajesz"><button type="button" class="seg-b" data-plform="mode" data-v="ev" aria-pressed="${sh.mode === "ev"}">Wydarzenie</button><button type="button" class="seg-b" data-plform="mode" data-v="test" aria-pressed="${sh.mode === "test"}">Test</button></div>` : "";
-      body = seg + (sh.mode === "ev" ? evForm(sh.ev) : testForm(sh.test, s));
+    if (["ev", "test", "free"].includes(sh.mode)) {
+      const isNew = sh.mode === "ev" ? !sh.ev.id : sh.mode === "free" ? !sh.free.id : !sh.test.tid;
+      title = sh.mode === "free" ? (isNew ? "Wolne od szkoły" : "Edytuj wolne") : sh.mode === "ev" ? (isNew ? "Nowe wydarzenie" : "Edytuj wydarzenie") : (isNew ? "Nowy test" : "Edytuj test");
+      const seg = isNew ? `<div class="seg small pl-mode" role="group" aria-label="Co dodajesz"><button type="button" class="seg-b" data-plform="mode" data-v="ev" aria-pressed="${sh.mode === "ev"}">Wydarzenie</button>${testsOk(s) ? `<button type="button" class="seg-b" data-plform="mode" data-v="test" aria-pressed="${sh.mode === "test"}">Test</button>` : ""}<button type="button" class="seg-b" data-plform="mode" data-v="free" aria-pressed="${sh.mode === "free"}">Wolne</button></div>` : "";
+      body = seg + (sh.mode === "ev" ? evForm(sh.ev) : sh.mode === "free" ? freeForm(sh.free) : testForm(sh.test, s));
       actions = `<button type="submit" class="btn primary">Zapisz</button><button type="button" class="btn" data-plform="close">Anuluj</button>${isNew ? "" : `<button type="button" class="btn danger" data-plform="del">Usuń</button>`}`;
     } else if (sh.mode === "cats") {
       title = "Kategorie i legenda";
@@ -549,6 +659,7 @@
     ui.sheet = Object.assign({ mode, back: null,
       ev: { id: null, title: "", date, time: "", end: "", place: "", cat: first ? first.id : "inne", note: "", cfrom: "", cto: "" },
       test: { tid: null, sid: subs[0] ? subs[0].id : "", date, kind: "kart", topic: "", retake: false },
+      free: { id: null, title: "", from: date, to: date },
       cat: null }, extra || {});
     renderSheet();
     const f = doc.querySelector('#plForm input[name="title"], #plForm input[name="topic"], #plForm input[name="name"]'); if (f && f.focus) try { f.focus(); } catch (e) {}
@@ -556,8 +667,8 @@
   function closeSheet() { ui.sheet = null; renderSheet(); }
   function readForm() {
     const f = $("plForm"), sh = ui.sheet; if (!f || !sh) return sh;
-    const d = sh.mode === "ev" ? sh.ev : sh.mode === "test" ? sh.test : sh.mode === "cat" ? sh.cat : null;
-    if (d) for (const n of ["title", "date", "time", "end", "place", "note", "sid", "topic", "name", "cfrom", "cto"]) { const el = f.querySelector(`[name="${n}"]`); if (el) d[n] = el.value; }
+    const d = sh.mode === "ev" ? sh.ev : sh.mode === "test" ? sh.test : sh.mode === "free" ? sh.free : sh.mode === "cat" ? sh.cat : null;
+    if (d) for (const n of ["from", "to", "title", "date", "time", "end", "place", "note", "sid", "topic", "name", "cfrom", "cto"]) { const el = f.querySelector(`[name="${n}"]`); if (el) d[n] = el.value; }
     return sh;
   }
   const err = m => { const e = $("plErr"); if (e) e.textContent = m; return false; };
@@ -578,6 +689,16 @@
       if (old) Object.assign(old, rec); else next.events.push(rec);
       closeSheet();
       return save(next, `${old ? "Zapisano" : "Dodano"}: ${title}, ${fmtShortDay.format(parseDay(rec.date))}${rec.time ? " " + timeText(rec) : ""}${cancel ? ` · ${cancelText(cancel)}` : ""}.`, prev);
+    }
+    if (sh.mode === "free") {
+      const d = sh.free, title = (d.title || "").trim() || "Wolne od szkoły";
+      if (!DAY.test(d.from || "") || !DAY.test(d.to || "")) return err("Wybierz pierwszy i ostatni dzień.");
+      if (d.to < d.from) return err("Ostatni dzień nie może być przed pierwszym.");
+      if (daysBetween(d.from, d.to) >= FREE_MAX) return err("Wolne może trwać najwyżej 120 dni.");
+      const prev = exportState(), next = exportState(), rec = { id: d.id || newId("w"), title, from: d.from, to: d.to }, old = (next.free || []).some(f => f.id === rec.id);
+      next.free = (next.free || []).filter(f => f.id !== rec.id).concat([rec]);
+      closeSheet();
+      return save(next, `${old ? "Zapisano" : "Dodano"} wolne: ${title}, ${rangeText(rec) || dm(rec.from)}.`, prev);
     }
     if (sh.mode === "test") {
       const d = sh.test;
@@ -604,7 +725,12 @@
     const b = e.target.closest("[data-plform]"); if (!b || !ui.sheet) return;
     const a = b.dataset.plform, sh = readForm(), v = b.dataset.v;
     if (a === "close") closeSheet();
-    else if (a === "mode") { const from = sh.mode === "ev" ? sh.ev : sh.test, to = v === "ev" ? sh.ev : sh.test; to.date = from.date; sh.mode = v === "test" ? "test" : "ev"; renderSheet(); }
+    else if (a === "mode") {
+      const k = sh.mode === "free" ? sh.free.from : sh.mode === "ev" ? sh.ev.date : sh.test.date;
+      if (v === "free") { sh.free.from = k; if (!(sh.free.to >= k)) sh.free.to = k; } else (v === "test" ? sh.test : sh.ev).date = k;
+      if (sh.mode !== "test" && v !== "test") { const a2 = sh.mode === "free" ? sh.free : sh.ev, b2 = v === "free" ? sh.free : sh.ev; if (a2 !== b2 && !b2.title) b2.title = a2.title; }   // a name typed before changing the kind stays
+      sh.mode = ["test", "free"].includes(v) ? v : "ev"; renderSheet();
+    }
     else if (a === "cat") { sh.ev.cat = v; renderSheet(); }
     else if (a === "kind") { sh.test.kind = v; renderSheet(); }
     else if (a === "retake") { sh.test.retake = !sh.test.retake; renderSheet(); }
@@ -629,6 +755,7 @@
     }
     else if (a === "del") {
       if (sh.mode === "test") { const ok = P && P.deleteTest ? P.deleteTest(sh.test.tid) : false; if (!ok) return err("Nie udało się usunąć testu."); closeSheet(); render(); return; }
+      if (sh.mode === "free") { const prev = exportState(), next = exportState(), f = (next.free || []).find(y => y.id === sh.free.id); next.free = (next.free || []).filter(y => y.id !== sh.free.id); closeSheet(); save(next, `Usunięto wolne: ${f ? f.title : ""}.`, prev); return; }
       const prev = exportState(), next = exportState(), x = next.events.find(y => y.id === sh.ev.id);
       next.events = next.events.filter(y => y.id !== sh.ev.id); closeSheet(); save(next, `Usunięto: ${x ? x.title : ""}.`, prev);
     }
@@ -636,6 +763,11 @@
 
   // the map link under the place follows what is typed (hidden while the field is empty)
   function onSheetInput(e) {
+    if (e.target && ["from", "to"].includes(e.target.name) && ui.sheet && ui.sheet.mode === "free") {
+      const d = readForm().free, to = doc.querySelector('#plForm [name="to"]');
+      if (e.target.name === "from" && DAY.test(d.from || "") && !(d.to >= d.from)) { d.to = d.from; to.value = d.to; }   // the last day is never before the first one
+      $("plFreeBack").textContent = freeBack(d); return;
+    }
     // another day: the lesson numbers under "Odwołane lekcje" follow that day's timetable
     if (e.target && e.target.name === "date" && ui.sheet && ui.sheet.mode === "ev") {
       const box = doc.querySelector("#plForm .pl-cancel"); if (!box) return;
@@ -677,6 +809,14 @@
     }
     else if (a === "addEv") { if (canWrite()) openSheet("ev", b.dataset.v); }
     else if (a === "addTest") { if (canWrite()) openSheet("test", b.dataset.v); }
+    else if (a === "addFree") { if (canWrite()) openSheet("free", b.dataset.v); }
+    else if (a === "editFree") { const x = (S.free || []).find(y => y.id === b.dataset.id); if (x && canWrite()) openSheet("free", x.from, { free: Object.assign({}, x) }); }
+    else if (a === "hol") {
+      if (!canWrite()) return;
+      const prev = exportState(), next = exportState(), k = b.dataset.v, off = (next.noHol || []).includes(k), name = holidays(+k.slice(0, 4))[k];
+      next.noHol = off ? next.noHol.filter(x => x !== k) : (next.noHol || []).concat([k]); ui.frees = true;
+      save(next, off ? `${name}: wolne.` : `${name}: są lekcje.`, prev);
+    }
     else if (a === "cats") { if (canWrite()) openSheet("cats", today()); }
     else if (a === "editEv") { const x = S.events.find(y => y.id === b.dataset.id); if (x && canWrite()) { openSheet("ev", x.date); ui.sheet.ev = Object.assign({}, x, { time: x.time || "", end: x.end || "", place: x.place || "", cfrom: x.cancel ? String(x.cancel.from) : "", cto: x.cancel ? String(x.cancel.to) : "" }); renderSheet(); } }
     else if (a === "editTest") {
@@ -734,7 +874,7 @@
   }
   function showTab(t) { ui.tab = ["dzis", "kalendarz", "lekcje"].includes(t) ? t : "dzis"; ui.copy = false; render(); }
   function mount() {
-    const root = $("plRoot"); if (root) { root.addEventListener("click", onClick); root.addEventListener("change", onChange); root.addEventListener("submit", onSubmit); root.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("pl-yrset")) ui.yr = e.target.open; }, true); }
+    const root = $("plRoot"); if (root) { root.addEventListener("click", onClick); root.addEventListener("change", onChange); root.addEventListener("submit", onSubmit); root.addEventListener("toggle", e => { if (e.target.classList && e.target.classList.contains("pl-yrset")) ui.yr = e.target.open; if (e.target.classList && e.target.classList.contains("pl-frees")) ui.frees = e.target.open; }, true); }
     for (const t of ["dzis", "kalendarz", "lekcje"]) { const b = $("plt-" + t); if (b) b.addEventListener("click", () => showTab(t)); }
     const sh = $("plSheet"); if (sh) { sh.addEventListener("click", onSheetClick); sh.addEventListener("submit", e => { e.preventDefault(); submitSheet(); }); sh.addEventListener("input", onSheetInput); }
     doc.addEventListener("keydown", e => { if (e.key === "Escape" && ui.sheet) closeSheet(); });

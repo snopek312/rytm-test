@@ -61,9 +61,9 @@
     // a lesson cancelled that day (an event in Szkoła, e.g. a school trip, 19.12.2026) does not count
     return list.some(l => { if (l.cancelled) return false; const m = fold(l.subject); return m === n || m.endsWith(" " + n) || n.endsWith(" " + m); });
   }
-  // the next day after `today` with a lesson of this subject, within two weeks
+  // the next day after `today` with a lesson of this subject; looks past the winter break and the summer (days off school have no lessons, 2.01.2027)
   function nextLesson(subject, today, lessonsOn) {
-    for (let i = 1; i <= 14; i++) { const k = addDays(today, i); if (hasLesson(subject, k, lessonsOn)) return k; }
+    for (let i = 1; i <= 100; i++) { const k = addDays(today, i); if (hasLesson(subject, k, lessonsOn)) return k; }
     return null;
   }
   // the days in [from, to] with a lesson of this subject (for the small calendar)
